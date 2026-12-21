@@ -14,7 +14,7 @@ import ru.longhorse.mod.LongHorseEntity;
 
 /**
  * Long Horse: detailed equine skull, bone-coloured articulated neck and
- * sparse black mane. The final neck run rises above the lowered skull.
+ * bare bone surface with no mane. The final neck run rises above the lowered skull.
  */
 public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(
@@ -23,10 +23,6 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private static final int SEGMENTS = 840;
     private static final float SEGMENT_SPACING = 12.5F;
     // The full 840-joint chain follows a long climbing path with rounded right-angle turns.
-    private static final int MANE_START = 8;
-    private static final int MANE_STEP = 8;
-    private static final int MANE_COUNT = 103;
-    private static final int STRANDS_PER_TUFT = 40;
     private static final float[] TAPER = {
             1.00F, 0.96F, 0.89F, 0.80F, 0.69F, 0.57F,
             0.44F, 0.32F, 0.21F, 0.12F, 0.05F, 0.0F
@@ -36,9 +32,6 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private final ModelPart head;
     private final ModelPart jaw;
     private final ModelPart[] neck = new ModelPart[SEGMENTS];
-    private final ModelPart[] maneTufts = new ModelPart[MANE_COUNT];
-    private final ModelPart[][] maneStrands = new ModelPart[MANE_COUNT][STRANDS_PER_TUFT];
-    private final int[] maneOwners = new int[MANE_COUNT];
 
     public LongHorseModel(ModelPart root) {
         rootPart = root;
@@ -49,14 +42,6 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             neck[i] = neck[i - 1].getChild(String.format("neck_%03d", i));
         }
 
-        for (int j = 0; j < MANE_COUNT; j++) {
-            int owner = MANE_START + j * MANE_STEP;
-            maneOwners[j] = owner;
-            maneTufts[j] = neck[owner].getChild(String.format("mane_tuft_%03d", owner));
-            for (int k = 0; k < STRANDS_PER_TUFT; k++) {
-                maneStrands[j][k] = maneTufts[j].getChild(String.format("hair_%02d", k));
-            }
-        }
     }
 
     @Override
@@ -185,45 +170,6 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             PartDefinition segment = parent.addOrReplaceChild(
                     String.format("neck_%03d", i), section, pivot);
 
-            // Dense black mane clumps are anchored closely along the dorsal surface of the neck.
-            if (i >= MANE_START && i < SEGMENTS - 10
-                    && (i - MANE_START) % MANE_STEP == 0) {
-                int strand = (i - MANE_START) / MANE_STEP;
-                float zOffset = ((strand % 4) - 1.5F) * 0.28F;
-
-                PartDefinition tuft = segment.addOrReplaceChild(
-                        String.format("mane_tuft_%03d", i),
-                        CubeListBuilder.create(),
-                        PartPose.offset(0.0F, -8.45F, zOffset));
-
-                for (int k = 0; k < STRANDS_PER_TUFT; k++) {
-                    // Eight columns by five staggered rows make each clump
-                    // overlap into a thick, continuous mane instead of thin spikes.
-                    int column = k % 8;
-                    int row = k / 8;
-                    float strandX = -2.48F + column * 0.70F + (row % 2) * 0.10F;
-                    float strandZ = -1.46F + row * 0.72F
-                            + (float)Math.sin((strand + k) * 1.7F) * 0.10F;
-
-                    // Dense fine locks overlap along both axes. The varied widths
-                    // give the roots volume while tips remain individually visible.
-                    float widthHair = 0.42F + ((strand * 3 + k * 5) % 5) * 0.085F;
-                    float depthHair = 0.30F + ((strand + k * 3) % 4) * 0.055F;
-                    float lengthHair = 60.0F + ((strand * 7 + k * 3) % 6) * 8.0F;
-
-                    CubeListBuilder hair = CubeListBuilder.create().texOffs(84, 36)
-                            .addBox(-widthHair / 2.0F, 0.0F, -depthHair / 2.0F,
-                                    widthHair, lengthHair * 0.72F, depthHair,
-                                    new CubeDeformation(0.055F))
-                            .addBox(-widthHair * 0.29F, lengthHair * 0.70F,
-                                    -depthHair * 0.23F, widthHair * 0.58F,
-                                    lengthHair * 0.30F, depthHair * 0.46F,
-                                    new CubeDeformation(0.025F));
-                    tuft.addOrReplaceChild(String.format("hair_%02d", k), hair,
-                            PartPose.offset(strandX, 0.0F, strandZ));
-                }
-            }
-
             parent = segment;
         }
 
@@ -258,8 +204,6 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float previousZ = rootPart.zRot + head.zRot;
         float previousX = head.xRot;
         float previousY = head.yRot;
-        float accumulatedZ = previousZ;
-        int maneIndex = 0;
 
         for (int i = 0; i < neck.length; i++) {
             float progress = i / (float)(SEGMENTS - 1);
@@ -289,7 +233,6 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             previousZ = targetZ;
             previousX = targetX;
             previousY = targetY;
-            accumulatedZ = targetZ;
 
             // Fade the last 22% (over 140 blocks) into the sky, so no blunt
             // endpoint is visible even at unusually high player render distances.
@@ -298,24 +241,6 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             neck[i].xScale = taper;
             neck[i].zScale = taper;
 
-            if (maneIndex < maneTufts.length && maneOwners[maneIndex] == i) {
-                // Keep the mane attached to the top of the moving neck while
-                // counter-rotating it so the hair hangs towards the ground.
-                maneTufts[maneIndex].zRot = -accumulatedZ
-                        + (float)Math.sin(time * 0.58F - maneIndex * 0.20F) * 0.040F;
-                maneTufts[maneIndex].xRot = (float)Math.sin(time * 0.43F - maneIndex * 0.18F) * 0.032F;
-                maneTufts[maneIndex].yRot = (float)Math.sin(time * 0.36F + maneIndex * 0.39F) * 0.028F;
-
-                for (int k = 0; k < STRANDS_PER_TUFT; k++) {
-                    float strandPhase = time * 0.55F - maneIndex * 0.18F + k * 0.23F;
-                    maneStrands[maneIndex][k].zRot = (float)Math.sin(strandPhase) * 0.055F;
-                    maneStrands[maneIndex][k].xRot =
-                            (float)Math.sin(strandPhase * 0.72F + 0.5F) * 0.045F;
-                    maneStrands[maneIndex][k].yRot =
-                            (float)Math.cos(strandPhase * 0.57F) * 0.035F;
-                }
-                maneIndex++;
-            }
         }
     }
 }
