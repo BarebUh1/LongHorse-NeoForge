@@ -10,6 +10,7 @@ import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 import ru.longhorse.mod.LongHorseEntity;
 
 /**
@@ -31,13 +32,15 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private final ModelPart rootPart;
     private final ModelPart head;
     private final ModelPart jaw;
+    private final ModelPart neckAnchor;
     private final ModelPart[] neck = new ModelPart[SEGMENTS];
 
     public LongHorseModel(ModelPart root) {
         rootPart = root;
         head = root.getChild("head");
         jaw = head.getChild("lower_jaw");
-        neck[0] = root.getChild("neck_000");
+        neckAnchor = root.getChild("neck_anchor");
+        neck[0] = neckAnchor.getChild("neck_000");
         for (int i = 1; i < neck.length; i++) {
             neck[i] = neck[i - 1].getChild(String.format("neck_%03d", i));
         }
@@ -91,46 +94,75 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     }
 
     /**
-     * One component of a shared 3D bend sequence.
-     * axis 0 = pitch (X), axis 1 = roll/twist (Y), axis 2 = yaw (Z).
-     * Bend positions are shared by all axes, but angles and directions differ,
-     * so one bend can turn diagonally through three-dimensional space.
+     * A spatial offset in blocks, generated from irregular UUID-seeded bend
+     * intervals. Each axis receives independent amplitude and direction.
+     * The offset is zero at both endpoints, which keeps the neck attached at
+     * the mob's skull and at its fixed sky anchor.
      */
-    private static float randomBendPath(float progress, int seed, int axis) {
-        int bendCount = 4 + Math.floorMod(hash(seed, 91, 37), 7);
+    private static float randomBendOffset(float progress, int seed, int axis) {
+        int count = 4 + Math.floorMod(hash(seed, 91, 37), 7);
         float totalWeight = 0.0F;
-        for (int bend = 0; bend < bendCount; bend++) {
+        for (int bend = 0; bend < count; bend++) {
             totalWeight += 0.34F + random01(seed, bend, 20) * 1.82F;
         }
 
-        float cumulativeWeight = 0.0F;
-        float angle = 0.0F;
-        for (int bend = 0; bend < bendCount; bend++) {
+        float cumulative = 0.0F;
+        float offset = 0.0F;
+        for (int bend = 0; bend < count; bend++) {
             float weight = 0.34F + random01(seed, bend, 20) * 1.82F;
-            float interval = 0.69F * weight / totalWeight;
-            float start = 0.065F + 0.69F * cumulativeWeight / totalWeight;
-            float turnFraction = 0.42F + random01(seed, bend, 21) * 0.36F;
-            float turnSpan = interval * turnFraction;
+            float interval = 0.70F * weight / totalWeight;
+            float start = 0.045F + 0.70F * cumulative / totalWeight;
+            float span = interval * (0.50F + random01(seed, bend, 21) * 0.34F);
+            float rampIn = interval * (0.16F + random01(seed, bend, 22) * 0.11F);
+            float rampOut = interval * (0.16F + random01(seed, bend, 23) * 0.11F);
+            float hold = Math.max(0.0F, span - rampIn - rampOut);
 
-            // Narrow, eased ramps preserve sharp corners without snapping.
-            float riseWidth = turnSpan * (0.035F + random01(seed, bend, 22) * 0.055F);
-            float fallWidth = turnSpan * (0.035F + random01(seed, bend, 23) * 0.060F);
-            float hold = Math.max(0.0F, turnSpan - riseWidth - fallWidth);
-            float entering = smoothstep((progress - start) / riseWidth);
-            float leaving = smoothstep((progress - (start + riseWidth + hold)) / fallWidth);
+            float entering = smoothstep((progress - start) / rampIn);
+            float leaving = smoothstep((progress - (start + rampIn + hold)) / rampOut);
             float pulse = entering - leaving;
 
-            // Each turn has separate angle and sign on X, Y and Z.
-            float minDegrees = axis == 1 ? 12.0F : (axis == 0 ? 22.0F : 25.0F);
-            float degreeRange = axis == 1 ? 93.0F : (axis == 0 ? 70.0F : 93.0F);
-            float degrees = minDegrees + random01(seed, bend, 30 + axis) * degreeRange;
+            float minBlocks = axis == 1 ? 12.0F : 22.0F;
+            float rangeBlocks = axis == 1 ? 34.0F : 52.0F;
+            float amplitude = minBlocks + random01(seed, bend, 30 + axis) * rangeBlocks;
             float direction = random01(seed, bend, 40 + axis) < 0.5F ? -1.0F : 1.0F;
-            float axisWeight = axis == 1 ? 0.82F : 1.0F;
-            angle += direction * degrees * ((float)Math.PI / 180.0F) * axisWeight * pulse;
-            cumulativeWeight += weight;
+            offset += direction * amplitude * pulse;
+            cumulative += weight;
         }
-        return angle;
+        return offset;
     }
+
+    /**
+     * Centreline measured from the mob's position (progress 0) to the fixed
+     * sky anchor (progress 1). Random bends and animated noise are enveloped
+     * so they cannot move either endpoint.
+     */
+    private static org.joml.Vector3f tailPathPoint(float progress,
+                                                    float endX, float endY, float endZ,
+                                                    int seed, float ageInTicks,
+                                                    float spatialScale, float timeScale,
+                                                    float motionSpeed) {
+        float envelope = smoothstep(progress / 0.035F)
+                * (1.0F - smoothstep((progress - 0.84F) / 0.16F));
+        float t = progress;
+
+        float bendX = randomBendOffset(t, seed, 0);
+        float bendY = randomBendOffset(t, seed, 1);
+        float bendZ = randomBendOffset(t, seed, 2);
+
+        float noiseX = smoothNoise(t * spatialScale,
+                ageInTicks / timeScale * motionSpeed, seed ^ 0x13579BDF) * 2.4F;
+        float noiseY = smoothNoise(t * spatialScale * 1.15F,
+                ageInTicks / (timeScale * 0.83F), seed ^ 0x2468ACE0) * 1.6F;
+        float noiseZ = smoothNoise(t * spatialScale * 1.35F,
+                ageInTicks / (timeScale * 0.71F), seed ^ 0x2C1B3C6D) * 2.4F;
+
+        return new org.joml.Vector3f(
+                endX * (1.0F - t) + (bendX + noiseX) * 16.0F * envelope,
+                endY * (1.0F - t) + (bendY + noiseY) * 16.0F * envelope,
+                endZ * (1.0F - t) + (bendZ + noiseZ) * 16.0F * envelope
+        );
+    }
+
 
     public static LayerDefinition createBodyLayer() {
         MeshDefinition mesh = new MeshDefinition();
@@ -212,8 +244,11 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         }
         jaw.addOrReplaceChild("teeth", teeth, PartPose.ZERO);
 
-        // The neck is a sibling of the head, not its child, so head rotation is independent.
-        PartDefinition parent = root;
+        // The neck has its own root. Its origin is placed at a persistent
+        // world-space sky anchor, independent of the skull and entity yaw.
+        PartDefinition neckAnchor = root.addOrReplaceChild(
+                "neck_anchor", CubeListBuilder.create(), PartPose.ZERO);
+        PartDefinition parent = neckAnchor;
         for (int i = 0; i < SEGMENTS; i++) {
             float progress = i / (float)(SEGMENTS - 1);
             float width = 5.85F - progress * 0.82F
@@ -229,8 +264,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     .addBox(-0.92F, -8.30F, -depth / 2.0F - 0.18F,
                             1.84F, 16.0F, 0.42F, new CubeDeformation(0.16F));
 
-            PartPose pivot = i == 0 ? PartPose.offset(0.0F, 0.0F, 3.25F)
-                    : PartPose.offset(0.0F, -SEGMENT_SPACING, 0.0F);
+            PartPose pivot = i == 0 ? PartPose.ZERO
+                    : PartPose.offset(0.0F, SEGMENT_SPACING, 0.0F);
             PartDefinition segment = parent.addOrReplaceChild(
                     String.format("neck_%03d", i), section, pivot);
 
@@ -246,23 +281,24 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float time = ageInTicks * 0.018F;
         float pet = entity.getPetTicks() > 0
                 ? (float)Math.sin((32 - entity.getPetTicks()) / 32.0F * Math.PI) : 0.0F;
-        float movement = (float)Math.min(1.0D,
-                entity.getDeltaMovement().horizontalDistance() * 2.0D);
 
-        rootPart.y = 10.0F + (float)Math.sin(time * 0.72F) * 0.85F;
-        rootPart.x = (float)Math.sin(time * 0.17F) * 0.34F;
-        rootPart.z = (float)Math.cos(time * 0.14F) * 0.30F;
-        rootPart.zRot = (float)Math.sin(time * 0.24F) * 0.012F;
+        // Leave the model root stationary. The skull can move independently,
+        // while the neck's top joint is positioned from its saved world anchor.
+        rootPart.setPos(0.0F, 0.0F, 0.0F);
+        rootPart.xRot = 0.0F;
+        rootPart.yRot = 0.0F;
+        rootPart.zRot = 0.0F;
 
-        // Each summon gets a stable UUID-based personality.
         int seed = entity.getAnimationSeed();
         float personality = random01(seed, 7, 17);
-        float spatialScale = 5.0F + random01(seed, 3, 5) * 7.0F;
-        float timeScale = 48.0F + random01(seed, 5, 9) * 82.0F;
-        float motionSpeed = 0.72F + personality * 0.62F;
+        float spatialScale = 4.0F + random01(seed, 3, 5) * 6.0F;
+        float timeScale = 55.0F + random01(seed, 5, 9) * 95.0F;
+        float motionSpeed = 0.70F + personality * 0.60F;
 
-        // The skull is a sibling of the neck chain. It tracks the player's
-        // look direction on its own and has its own idle motion.
+        // The head is a sibling of the neck. It follows player look independently.
+        head.y = 10.0F + (float)Math.sin(time * 0.72F + personality) * 0.65F;
+        head.x = (float)Math.sin(time * 0.17F + personality * 2.0F) * 0.30F;
+        head.z = (float)Math.cos(time * 0.14F + personality * 3.0F) * 0.28F;
         head.yRot = netHeadYaw * ((float)Math.PI / 180.0F) * 0.72F
                 + (float)Math.sin(time * 0.37F + personality * 5.0F) * 0.11F
                 + smoothNoise(time * 0.10F, 2.0F, seed) * 0.08F;
@@ -271,53 +307,78 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         head.zRot = (float)Math.sin(time * 0.23F + personality * 3.0F) * 0.045F;
         jaw.xRot = 0.012F + (float)Math.sin(time * 0.78F) * 0.016F + pet * 0.065F;
 
-        // Target orientations are computed along the whole chain. Each joint
-        // receives only the delta from the previous target, giving a continuous bend.
-        float previousZ = rootPart.zRot;
+        // The neck anchor is saved in world coordinates when the entity first spawns.
+        // Counter-rotate the neck root against body yaw so this point does not orbit
+        // around the entity when it turns or walks.
+        Vec3 anchor = entity.getTailAnchorPosition();
+        // Vanilla rotates the rendered model by (180 - bodyYaw) around Y.
+        // Apply the inverse transform to the anchor offset before positioning
+        // the neck root, then cancel that yaw on the neck root itself.
+        float modelYaw = (180.0F - entity.yBodyRot) * ((float)Math.PI / 180.0F);
+        double dx = anchor.x - entity.getX();
+        double dz = anchor.z - entity.getZ();
+        double cos = Math.cos(modelYaw);
+        double sin = Math.sin(modelYaw);
+        float anchorLocalX = (float)(dx * cos - dz * sin) * 16.0F;
+        float anchorLocalZ = (float)(dx * sin + dz * cos) * 16.0F;
+        float anchorLocalY = (float)(-(anchor.y - entity.getY()) * 16.0D);
+
+        neckAnchor.setPos(anchorLocalX, anchorLocalY, anchorLocalZ);
+        neckAnchor.xRot = 0.0F;
+        neckAnchor.yRot = -modelYaw;
+        neckAnchor.zRot = 0.0F;
+
+        // In the anchor's world-aligned frame, the mob is the other endpoint.
+        float endX = -anchorLocalX;
+        float endY = -anchorLocalY;
+        float endZ = -anchorLocalZ;
+
         float previousX = 0.0F;
         float previousY = 0.0F;
+        float previousZ = 0.0F;
 
+        // The chain is built from the fixed sky point downward towards the mob.
+        // Each segment aims along the next sampled point on the endpoint-constrained
+        // 3D curve. Its Y scale compensates for small changes in local curve length.
         for (int i = 0; i < neck.length; i++) {
-            float progress = i / (float)(SEGMENTS - 1);
-            float waveMask = smoothstep(progress / 0.045F);
+            float fromAnchor = 1.0F - i / (float)SEGMENTS;
+            float nextFromAnchor = 1.0F - (i + 1.0F) / SEGMENTS;
 
-            float slowNoise = smoothNoise(progress * spatialScale,
-                    ageInTicks / timeScale * motionSpeed, seed);
-            float midNoise = smoothNoise(progress * spatialScale * 2.4F,
-                    ageInTicks / (timeScale * 0.58F) * motionSpeed, seed ^ 0x51ED270B);
-            float fineNoise = smoothNoise(progress * spatialScale * 4.7F,
-                    ageInTicks / (timeScale * 0.34F) * motionSpeed, seed ^ 0x2C1B3C6D);
+            org.joml.Vector3f p0 = tailPathPoint(fromAnchor, endX, endY, endZ,
+                    seed, ageInTicks, spatialScale, timeScale, motionSpeed);
+            org.joml.Vector3f p1 = tailPathPoint(nextFromAnchor, endX, endY, endZ,
+                    seed, ageInTicks, spatialScale, timeScale, motionSpeed);
 
-            float travellingWave = (float)Math.sin(time * 0.38F - progress * 5.5F
-                    + personality * 6.0F) * 0.035F;
-            float randomMotion = slowNoise * 0.22F + midNoise * 0.075F + fineNoise * 0.025F;
-            float movementWave = movement
-                    * (float)Math.sin(time * 0.72F - progress * 8.0F) * 0.025F;
+            float vx = p1.x - p0.x;
+            float vy = p1.y - p0.y;
+            float vz = p1.z - p0.z;
+            float length = (float)Math.sqrt(vx * vx + vy * vy + vz * vz);
+            if (length < 0.0001F) length = SEGMENT_SPACING;
 
-            float headBlend = 0.10F * (1.0F - smoothstep(progress / 0.04F));
-            // Independent, seed-stable bend angles on all three spatial axes.
-            // X and Z alter the neck path; Y twists its cross-section around itself.
-            float targetZ = randomBendPath(progress, seed, 2)
-                    + headBlend + waveMask * (travellingWave + randomMotion + movementWave);
-            float targetX = waveMask * (
-                    randomBendPath(progress, seed, 0)
-                    + smoothNoise(progress * spatialScale * 0.8F,
-                            ageInTicks / (timeScale * 0.82F), seed ^ 0x13579BDF) * 0.11F
-                    + (float)Math.sin(time * 0.24F - progress * 4.8F) * 0.025F);
-            float targetY = waveMask * (
-                    randomBendPath(progress, seed, 1)
-                    + smoothNoise(progress * spatialScale * 1.1F,
-                            ageInTicks / (timeScale * 0.67F), seed ^ 0x2468ACE0) * 0.095F);
+            float invLength = 1.0F / length;
+            vx *= invLength;
+            vy *= invLength;
+            vz *= invLength;
 
-            neck[i].zRot = targetZ - previousZ;
+            // Local +Y is the chain direction. X/Z angles orient it in 3D;
+            // a small independently animated Y twist adds a subtle living roll.
+            float targetX = (float)Math.asin(Math.max(-1.0F, Math.min(1.0F, vz)));
+            float targetZ = (float)Math.atan2(-vx, vy);
+            float targetY = smoothNoise(i * 0.026F,
+                    ageInTicks / (timeScale * 0.72F), seed ^ 0x51ED270B) * 0.10F;
+
             neck[i].xRot = targetX - previousX;
             neck[i].yRot = targetY - previousY;
-            previousZ = targetZ;
+            neck[i].zRot = targetZ - previousZ;
             previousX = targetX;
             previousY = targetY;
+            previousZ = targetZ;
 
-            // Fade the distant tip into the sky.
-            float fade = smoothstep((progress - 0.78F) / 0.22F);
+            neck[i].yScale = Math.max(0.55F, Math.min(1.85F, length / SEGMENT_SPACING));
+
+            // Fade only at the remote sky endpoint, never at the head connection.
+            float progressFromMob = 1.0F - fromAnchor;
+            float fade = smoothstep((progressFromMob - 0.78F) / 0.22F);
             float taper = 1.0F - fade;
             neck[i].xScale = taper;
             neck[i].zScale = taper;

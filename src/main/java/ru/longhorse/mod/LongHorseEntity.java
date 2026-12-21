@@ -4,6 +4,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
@@ -18,12 +19,17 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Boolean> FOLLOWING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> STAYING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> GUARDING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> PET_TICKS = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Double> TAIL_ANCHOR_X = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.DOUBLE);
+    private static final EntityDataAccessor<Double> TAIL_ANCHOR_Y = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.DOUBLE);
+    private static final EntityDataAccessor<Double> TAIL_ANCHOR_Z = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.DOUBLE);
+    private static final EntityDataAccessor<Boolean> TAIL_ANCHOR_SET = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -44,6 +50,10 @@ public class LongHorseEntity extends PathfinderMob {
         builder.define(STAYING, false);
         builder.define(GUARDING, false);
         builder.define(PET_TICKS, 0);
+        builder.define(TAIL_ANCHOR_X, 0.0D);
+        builder.define(TAIL_ANCHOR_Y, 0.0D);
+        builder.define(TAIL_ANCHOR_Z, 0.0D);
+        builder.define(TAIL_ANCHOR_SET, false);
     }
 
     @Override
@@ -59,6 +69,15 @@ public class LongHorseEntity extends PathfinderMob {
         super.tick();
         setNoGravity(true);
         if (level().isClientSide) return;
+
+        // Pin the far end of the neck 620 blocks above the first spawn point.
+        // The synced coordinates are immutable for this entity's lifetime.
+        if (!entityData.get(TAIL_ANCHOR_SET)) {
+            entityData.set(TAIL_ANCHOR_X, getX());
+            entityData.set(TAIL_ANCHOR_Y, getY() + 620.0D);
+            entityData.set(TAIL_ANCHOR_Z, getZ());
+            entityData.set(TAIL_ANCHOR_SET, true);
+        }
 
         if (getPetTicks() > 0) entityData.set(PET_TICKS, getPetTicks() - 1);
         // Keep the ground-level navigation anchor stable. The visible skull
@@ -135,6 +154,36 @@ public class LongHorseEntity extends PathfinderMob {
         } else if (getTarget() instanceof Monster) {
             setTarget(null);
         }
+    }
+
+    @Override
+    protected void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        if (entityData.get(TAIL_ANCHOR_SET)) {
+            tag.putDouble("LongHorseTailAnchorX", entityData.get(TAIL_ANCHOR_X));
+            tag.putDouble("LongHorseTailAnchorY", entityData.get(TAIL_ANCHOR_Y));
+            tag.putDouble("LongHorseTailAnchorZ", entityData.get(TAIL_ANCHOR_Z));
+            tag.putBoolean("LongHorseTailAnchorSet", true);
+        }
+    }
+
+    @Override
+    protected void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.getBoolean("LongHorseTailAnchorSet")) {
+            entityData.set(TAIL_ANCHOR_X, tag.getDouble("LongHorseTailAnchorX"));
+            entityData.set(TAIL_ANCHOR_Y, tag.getDouble("LongHorseTailAnchorY"));
+            entityData.set(TAIL_ANCHOR_Z, tag.getDouble("LongHorseTailAnchorZ"));
+            entityData.set(TAIL_ANCHOR_SET, true);
+        }
+    }
+
+    public Vec3 getTailAnchorPosition() {
+        if (!entityData.get(TAIL_ANCHOR_SET)) {
+            return new Vec3(getX(), getY() + 620.0D, getZ());
+        }
+        return new Vec3(entityData.get(TAIL_ANCHOR_X),
+                entityData.get(TAIL_ANCHOR_Y), entityData.get(TAIL_ANCHOR_Z));
     }
 
     /**
