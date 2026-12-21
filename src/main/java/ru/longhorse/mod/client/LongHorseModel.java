@@ -255,6 +255,14 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float breathPulse = (float)Math.pow(Math.max(0.0F, breath), 2.0F);
 
         int seed = entity.getAnimationSeed();
+        // An occasional long, deliberate exhale gives the creature a distinct
+        // personality beat. The per-entity seed offsets the cycle so groups do
+        // not all perform the gesture in unison.
+        float exhaleCycle = 620.0F + random01(seed, 81, 19) * 280.0F;
+        float exhaleOffset = random01(seed, 82, 23) * exhaleCycle;
+        float exhaleTime = (ageInTicks + exhaleOffset) % exhaleCycle;
+        float deepExhale = exhaleTime < 76.0F
+                ? (float)Math.sin(Math.PI * exhaleTime / 76.0F) : 0.0F;
         float personality = random01(seed, 7, 17);
         float spatialScale = 4.0F + random01(seed, 3, 5) * 6.0F;
         float timeScale = 55.0F + random01(seed, 5, 9) * 95.0F;
@@ -268,7 +276,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
         // The skull freely looks around on its own pivot.
         head.y = 10.0F + (float)Math.sin(time * 0.72F + personality) * 0.65F
-                + breathPulse * 0.20F;
+                + breathPulse * 0.20F - deepExhale * 0.42F;
         head.xRot += breath * 0.012F;
         head.x = (float)Math.sin(time * 0.17F + personality * 2.0F) * 0.30F;
         head.z = (float)Math.cos(time * 0.14F + personality * 3.0F) * 0.28F;
@@ -276,16 +284,19 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 + (float)Math.sin(time * 0.37F + personality * 5.0F) * 0.11F
                 + smoothNoise(time * 0.10F, 2.0F, seed) * 0.08F;
         head.xRot = headPitch * ((float)Math.PI / 180.0F) * 0.62F
-                + (float)Math.sin(time * 0.29F + personality * 8.0F) * 0.07F - pet * 0.12F;
+                + (float)Math.sin(time * 0.29F + personality * 8.0F) * 0.07F
+                - pet * 0.12F + deepExhale * 0.16F;
+        head.yRot += deepExhale * 0.075F;
         head.zRot = (float)Math.sin(time * 0.23F + personality * 3.0F) * 0.045F;
         // The jaw and muzzle subtly open on each forceful exhale.
         jaw.xRot = 0.012F + (float)Math.sin(time * 0.78F) * 0.016F
-                + breathPulse * 0.035F + pet * 0.065F;
+                + breathPulse * 0.035F + deepExhale * 0.095F + pet * 0.065F;
 
         // Follow only the skull's translation (idle bob), never its rotation.
         // This keeps the neck attached visually while the skull can turn freely.
         neckRoot.setPos(head.x, head.y, head.z + 4.55F);
-        neckRoot.xRot = (float)Math.sin(time * 0.26F + personality * 4.0F) * 0.035F;
+        neckRoot.xRot = (float)Math.sin(time * 0.26F + personality * 4.0F) * 0.035F
+                + deepExhale * 0.055F;
         neckRoot.yRot = (float)Math.sin(time * 0.21F + personality * 2.0F) * 0.028F;
         neckRoot.zRot = (float)Math.sin(time * 0.19F + personality * 3.0F) * 0.025F
                 + breath * 0.008F;
@@ -313,7 +324,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             // It is stronger near the head and fades naturally along the long spine.
             float breathingMask = (1.0F - smoothstep((progress - 0.02F) / 0.42F));
             float breathing = breath * breathingMask * 0.052F
-                    + breathPulse * breathingMask * 0.018F;
+                    + breathPulse * breathingMask * 0.018F
+                    + deepExhale * breathingMask * 0.045F;
 
             float targetZ = randomNeckAngle(progress, seed, 2)
                     + waveMask * (slowNoise * 0.17F + midNoise * 0.065F
