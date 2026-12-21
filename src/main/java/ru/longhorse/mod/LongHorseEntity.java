@@ -37,7 +37,8 @@ public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Float> FLIGHT_RUSH = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> ATTACK_TYPE = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> ATTACK_TICKS = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
-    private static final int ATTACK_ANIMATION_LENGTH = 36;
+    private static final EntityDataAccessor<Integer> GRABBED_TARGET_ID = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
+    private static final int ATTACK_ANIMATION_LENGTH = 48;
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -63,6 +64,7 @@ public class LongHorseEntity extends PathfinderMob {
         builder.define(FLIGHT_RUSH, 0.0F);
         builder.define(ATTACK_TYPE, 0);
         builder.define(ATTACK_TICKS, 0);
+        builder.define(GRABBED_TARGET_ID, -1);
     }
 
     @Override
@@ -109,7 +111,11 @@ public class LongHorseEntity extends PathfinderMob {
         entityData.set(FLIGHT_BLEND, nextBlend);
 
         if (getPetTicks() > 0) entityData.set(PET_TICKS, getPetTicks() - 1);
-        if (getAttackTicks() > 0) entityData.set(ATTACK_TICKS, getAttackTicks() - 1);
+        if (getAttackTicks() > 0) {
+            applySpecialAttackMotion();
+            entityData.set(ATTACK_TICKS, getAttackTicks() - 1);
+            if (getAttackTicks() == 0) entityData.set(GRABBED_TARGET_ID, -1);
+        }
         Player owner = level().getNearestPlayer(this, 64.0D);
         float rush = entityData.get(FLIGHT_RUSH);
         float targetRush = 0.0F;
@@ -188,12 +194,48 @@ public class LongHorseEntity extends PathfinderMob {
     public boolean doHurtTarget(Entity target) {
         boolean hit = super.doHurtTarget(target);
         if (hit && !level().isClientSide) {
-            int next = 1 + random.nextInt(8);
-            if (next == getAttackType()) next = next % 8 + 1;
+            // Eight basic strikes, a chained combo, a neck grab, or an aerial throw.
+            int roll = random.nextInt(100);
+            int next = roll < 48 ? 1 + random.nextInt(8)
+                    : roll < 72 ? 9
+                    : roll < 88 ? 10 : 11;
+            if (next == getAttackType()) next = next == 11 ? 1 : next + 1;
             entityData.set(ATTACK_TYPE, next);
             entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_LENGTH);
+            entityData.set(GRABBED_TARGET_ID, (next == 10 || next == 11)
+                    && target instanceof LivingEntity ? target.getId() : -1);
         }
         return hit;
+    }
+
+    private void applySpecialAttackMotion() {
+        int type = getAttackType();
+        if (type != 10 && type != 11) return;
+        Entity target = level().getEntity(entityData.get(GRABBED_TARGET_ID));
+        if (!(target instanceof LivingEntity living) || !living.isAlive()) return;
+
+        int elapsed = ATTACK_ANIMATION_LENGTH - getAttackTicks();
+        Vec3 forward = getLookAngle();
+        if (elapsed < 25) {
+            double lift = type == 11 ? 1.65D : 1.15D;
+            double bob = Math.sin(elapsed * 0.32D) * 0.12D;
+            living.setDeltaMovement(Vec3.ZERO);
+            living.fallDistance = 0.0F;
+            living.setPos(getX() + forward.x * 1.05D,
+                    getY() + lift + bob, getZ() + forward.z * 1.05D);
+            living.hurtMarked = true;
+            if (type == 11 && elapsed > 7 && elapsed < 23) {
+                move(MoverType.SELF, new Vec3(0.0D, 0.075D, 0.0D));
+            }
+        } else if (elapsed == 25) {
+            double horizontal = type == 11 ? 1.75D : 1.15D;
+            double vertical = type == 11 ? -0.95D : 0.72D;
+            living.setDeltaMovement(forward.x * horizontal, vertical,
+                    forward.z * horizontal);
+            living.fallDistance = 0.0F;
+            living.hurtMarked = true;
+            living.setOnGround(false);
+        }
     }
 
     @Override
