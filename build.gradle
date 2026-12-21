@@ -43,7 +43,7 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
 }
 sourceSets.main.resources.srcDir generateModMetadata
 
-// Build a detailed, warm-bone / espresso-brown 1024px atlas at build time.
+// Build a detailed 4096px warm-bone / espresso-brown atlas at build time.
 def generatedLongHorseResources = layout.buildDirectory.dir('generated/longHorseResources')
 def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
     def textureFile = generatedLongHorseResources.map {
@@ -153,16 +153,16 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
         paintTile(72, 82, 20, 8, 'bone', 417)
 
         def graphics = atlas.createGraphics()
-        graphics.setStroke(new BasicStroke(1.0F, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND))
+        // Detail strokes are expressed in atlas pixels, not output pixels.\n        graphics.setStroke(new BasicStroke(1.15F * scale, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND))
         def detail = new Random(20261222L)
 
         // Fine black hair filaments with a subtle warm sheen.
         for (int i = 0; i < 220; i++) {
             int x = 84 * scale + detail.nextInt(16 * scale)
             int y = 36 * scale + detail.nextInt(14 * scale)
-            int length = 4 + detail.nextInt(38)
+            int length = (4 + detail.nextInt(38)) * scale
             graphics.setColor(new Color(58, 51, 47, 45 + detail.nextInt(85)))
-            graphics.drawLine(x, y, x + detail.nextInt(5) - 2,
+            graphics.drawLine(x, y, x + (detail.nextInt(5) - 2) * scale,
                     Math.min(50 * scale - 1, y + length))
         }
 
@@ -177,20 +177,20 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
             for (int i = 0; i < Math.max(12, (int)Math.floor((w * h) / 6.0D)); i++) {
                 int x = u * scale + 2 * scale + detail.nextInt(Math.max(1, (w - 4) * scale))
                 int y = v * scale + 2 * scale + detail.nextInt(Math.max(1, (h - 4) * scale))
-                int length = 5 + detail.nextInt(25)
-                int bend = detail.nextInt(13) - 6
+                int length = (5 + detail.nextInt(25)) * scale
+                int bend = (detail.nextInt(13) - 6) * scale
                 graphics.setColor(new Color(93, 65, 41, 55 + detail.nextInt(105)))
                 graphics.drawLine(x, y, x + bend,
                         Math.min((v + h) * scale - 1, y + length))
                 if (detail.nextBoolean()) {
-                    graphics.drawLine(x + bend, y + length, x + bend + detail.nextInt(10) - 5,
-                            Math.min((v + h) * scale - 1, y + length + 7))
+                    graphics.drawLine(x + bend, y + length, x + bend + (detail.nextInt(10) - 5) * scale,
+                            Math.min((v + h) * scale - 1, y + length + 7 * scale))
                 }
             }
-            for (int i = 0; i < w * h * 2; i++) {
+            for (int i = 0; i < w * h * 3; i++) {
                 int x = u * scale + detail.nextInt(w * scale)
                 int y = v * scale + detail.nextInt(h * scale)
-                int size = 1 + detail.nextInt(2)
+                int size = (1 + detail.nextInt(2)) * scale
                 int shade = detail.nextBoolean() ? 94 : 244
                 graphics.setColor(new Color(shade, Math.min(255, shade - 12),
                         Math.max(0, shade - 38), 45 + detail.nextInt(45)))
