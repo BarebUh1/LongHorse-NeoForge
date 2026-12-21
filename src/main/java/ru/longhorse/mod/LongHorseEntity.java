@@ -22,6 +22,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
 
 public class LongHorseEntity extends PathfinderMob {
@@ -30,6 +31,7 @@ public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Boolean> GUARDING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> PET_TICKS = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> FLYING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Float> FLIGHT_BLEND = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -51,6 +53,7 @@ public class LongHorseEntity extends PathfinderMob {
         builder.define(GUARDING, false);
         builder.define(PET_TICKS, 0);
         builder.define(FLYING, false);
+        builder.define(FLIGHT_BLEND, 0.0F);
     }
 
     @Override
@@ -65,7 +68,35 @@ public class LongHorseEntity extends PathfinderMob {
     public void tick() {
         super.tick();
         setNoGravity(true);
-        if (level().isClientSide) return;
+        if (level().isClientSide) {
+            if (isFlying() && tickCount % 2 == 0) {
+                double speed = getDeltaMovement().length();
+                if (speed > 0.10D) {
+                    for (int i = 0; i < 3; i++) {
+                        double side = (random.nextDouble() - 0.5D) * 1.8D;
+                        double height = (random.nextDouble() - 0.5D) * 2.4D;
+                        double back = (random.nextDouble() - 0.5D) * 1.8D;
+                        level().addParticle(ParticleTypes.CLOUD,
+                                getX() + side, getY() + height, getZ() + back,
+                                -getDeltaMovement().x * 0.18D, 0.015D,
+                                -getDeltaMovement().z * 0.18D);
+                    }
+                    if (random.nextFloat() < 0.45F) {
+                        level().addParticle(ParticleTypes.END_ROD,
+                                getX() + (random.nextDouble() - 0.5D) * 1.3D,
+                                getY() + (random.nextDouble() - 0.5D) * 1.3D,
+                                getZ() + (random.nextDouble() - 0.5D) * 1.3D,
+                                -getDeltaMovement().x * 0.12D, 0.01D,
+                                -getDeltaMovement().z * 0.12D);
+                    }
+                }
+            }
+            return;
+        }
+        float blend = getFlightBlend();
+        float nextBlend = isFlying() ? Math.min(1.0F, blend + 0.045F)
+                : Math.max(0.0F, blend - 0.035F);
+        entityData.set(FLIGHT_BLEND, nextBlend);
 
         if (getPetTicks() > 0) entityData.set(PET_TICKS, getPetTicks() - 1);
         Player owner = level().getNearestPlayer(this, 64.0D);
@@ -75,13 +106,16 @@ public class LongHorseEntity extends PathfinderMob {
             getNavigation().stop();
             if (isFollowing() && !isStaying() && owner != null) {
                 Vec3 look = owner.getLookAngle();
+                boolean hovering = owner.getDeltaMovement().horizontalDistanceSqr() < 0.0025D;
+                double hoverBob = hovering ? Math.sin(tickCount * 0.075D) * 0.28D : 0.0D;
                 Vec3 target = new Vec3(owner.getX() - look.x * 3.0D,
-                        owner.getY() + 2.4D, owner.getZ() - look.z * 3.0D);
+                        owner.getY() + 2.4D + hoverBob, owner.getZ() - look.z * 3.0D);
                 Vec3 offset = target.subtract(position());
                 Vec3 velocity = offset.scale(0.075D)
                         .subtract(getDeltaMovement().scale(0.18D));
                 double speed = velocity.length();
-                if (speed > 0.48D) velocity = velocity.scale(0.48D / speed);
+                double maxSpeed = hovering ? 0.30D : 0.48D;
+                if (speed > maxSpeed) velocity = velocity.scale(maxSpeed / speed);
                 move(MoverType.SELF, velocity);
                 setDeltaMovement(Vec3.ZERO);
                 if (velocity.horizontalDistanceSqr() > 0.0004D) {
@@ -169,6 +203,7 @@ public class LongHorseEntity extends PathfinderMob {
     public boolean isStaying() { return entityData.get(STAYING); }
     public boolean isGuarding() { return entityData.get(GUARDING); }
     public boolean isFlying() { return entityData.get(FLYING); }
+    public float getFlightBlend() { return entityData.get(FLIGHT_BLEND); }
 
     public void setFlying(boolean value) {
         entityData.set(FLYING, value);
