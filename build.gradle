@@ -153,7 +153,8 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
         paintTile(72, 82, 20, 8, 'bone', 417)
 
         def graphics = atlas.createGraphics()
-        // Detail strokes are expressed in atlas pixels, not output pixels.\n        graphics.setStroke(new BasicStroke(1.15F * scale, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND))
+        // Detail strokes are expressed in atlas pixels, not output pixels.
+        graphics.setStroke(new BasicStroke(1.15F * scale, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND))
         def detail = new Random(20261222L)
 
         // Fine black hair filaments with a subtle warm sheen.
