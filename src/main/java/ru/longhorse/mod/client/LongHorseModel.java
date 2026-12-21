@@ -324,6 +324,77 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         return LayerDefinition.create(mesh, 128, 128);
     }
 
+
+    private static float attackHeadOffset(int type, float prep, float hit, float recover) {
+        return switch (type) {
+            case 1 -> prep * 1.8F - hit * 3.2F + recover * 0.7F;
+            case 2 -> prep * 0.8F + hit * 2.6F - recover * 0.4F;
+            case 3 -> prep * 1.2F - hit * 1.7F;
+            case 4 -> prep * 1.0F - hit * 2.2F + recover * 0.5F;
+            case 5 -> prep * 0.5F + hit * 1.6F;
+            case 6 -> prep * 1.5F - hit * 2.8F;
+            case 7 -> prep * 1.0F - hit * 1.2F + recover * 0.8F;
+            case 8 -> prep * 1.7F - hit * 3.5F + recover * 0.3F;
+            default -> 0.0F;
+        };
+    }
+
+    private static float attackPitch(int type, float prep, float hit, float recover) {
+        return switch (type) {
+            case 1 -> -prep * 0.48F + hit * 0.92F - recover * 0.16F;
+            case 2 -> prep * 0.38F - hit * 0.72F;
+            case 3 -> -prep * 0.30F + hit * 0.55F;
+            case 4 -> -prep * 0.22F + hit * 0.86F;
+            case 5 -> prep * 0.45F - hit * 0.66F;
+            case 6 -> -prep * 0.58F + hit * 1.05F;
+            case 7 -> prep * 0.35F - hit * 0.42F + recover * 0.18F;
+            case 8 -> -prep * 0.62F + hit * 1.18F;
+            default -> 0.0F;
+        };
+    }
+
+    private static float attackYaw(int type, float prep, float hit, float recover) {
+        float side = (type % 2 == 0) ? 1.0F : -1.0F;
+        return switch (type) {
+            case 1, 4 -> side * (prep * 0.16F - hit * 0.92F + recover * 0.12F);
+            case 2, 5 -> side * (prep * 0.52F + hit * 0.24F);
+            case 3, 6 -> side * (prep * 0.28F - hit * 0.72F);
+            case 7 -> side * (prep * 0.78F - hit * 0.35F);
+            case 8 -> side * (prep * 0.20F + hit * 0.95F);
+            default -> 0.0F;
+        };
+    }
+
+    private static float attackRoll(int type, float prep, float hit, float recover) {
+        float side = (type % 2 == 0) ? 1.0F : -1.0F;
+        return switch (type) {
+            case 1, 8 -> side * (prep * 0.10F - hit * 0.52F);
+            case 2, 6 -> side * (prep * 0.22F + hit * 0.35F);
+            case 3, 5 -> side * (prep * 0.32F - hit * 0.24F);
+            case 4, 7 -> side * (prep * 0.18F + hit * 0.48F - recover * 0.12F);
+            default -> 0.0F;
+        };
+    }
+
+    private static float attackNeckWave(int type, float progress,
+                                        float prep, float hit, float recover) {
+        float front = smoothstep((progress - 0.02F) / 0.22F);
+        float middle = (float)Math.sin(progress * Math.PI);
+        float traveling = (float)Math.sin(progress * 13.0F - hit * 5.0F);
+        float side = (type % 2 == 0) ? 1.0F : -1.0F;
+        return switch (type) {
+            case 1 -> front * (-prep * 0.22F + hit * 0.78F) * (1.0F - progress * 0.65F);
+            case 2 -> middle * (prep * 0.30F - hit * 0.72F) * side;
+            case 3 -> traveling * hit * 0.34F;
+            case 4 -> front * (prep * 0.18F - hit * 0.92F);
+            case 5 -> (float)Math.sin(progress * Math.PI * 2.0F) * (prep * 0.22F + hit * 0.44F);
+            case 6 -> middle * (prep * 0.48F - hit * 0.66F);
+            case 7 -> traveling * (prep * 0.25F + hit * 0.30F) * side;
+            case 8 -> front * (-prep * 0.36F + hit * 1.05F) + middle * hit * 0.24F;
+            default -> 0.0F;
+        };
+    }
+
     @Override
     public void setupAnim(LongHorseEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
@@ -334,7 +405,16 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 entity.getDeltaMovement().horizontalDistance() * 2.0D);
         float flight = entity.getFlightBlend();
         float rush = entity.getFlightRush();
+        float attack = entity.getAttackProgress();
+        int attackType = entity.getAttackType();
         float flightTransition = (float)Math.sin(flight * Math.PI);
+
+        // Each attack has a distinct anticipation, strike and recovery curve.
+        float anticipation = smoothstep(attack / 0.34F);
+        float impact = smoothstep((attack - 0.25F) / 0.18F)
+                * (1.0F - smoothstep((attack - 0.57F) / 0.18F));
+        float recovery = smoothstep((attack - 0.55F) / 0.45F);
+        float attackPulse = (float)Math.sin(attack * Math.PI);
         // Slow, weighty breathing; walking slightly raises the breathing rate.
         float breathRate = 0.075F + movement * 0.035F;
         float breathPhase = ageInTicks * breathRate;
@@ -364,7 +444,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         // The skull freely looks around on its own pivot.
         head.y = 10.0F + (float)Math.sin(time * 0.72F + personality) * 0.65F
                 + breathPulse * 0.20F - deepExhale * 0.42F
-                - flightTransition * 0.75F - rush * 0.30F;
+                - flightTransition * 0.75F - rush * 0.30F
+                + attack * attackHeadOffset(attackType, anticipation, impact, recovery);
         head.x = (float)Math.sin(time * 0.17F + personality * 2.0F) * 0.30F;
         head.z = (float)Math.cos(time * 0.14F + personality * 3.0F) * 0.28F;
         head.yRot = netHeadYaw * ((float)Math.PI / 180.0F) * 0.82F
@@ -373,8 +454,11 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         head.xRot = headPitch * ((float)Math.PI / 180.0F) * 0.62F
                 + (float)Math.sin(time * 0.29F + personality * 8.0F) * 0.07F
                 - pet * 0.12F + deepExhale * 0.16F - flight * 0.24F - rush * 0.32F;
-        head.yRot += deepExhale * 0.075F;
-        head.zRot = (float)Math.sin(time * 0.23F + personality * 3.0F) * 0.045F;
+        head.yRot += deepExhale * 0.075F
+                + attack * attackYaw(attackType, anticipation, impact, recovery);
+        head.zRot = (float)Math.sin(time * 0.23F + personality * 3.0F) * 0.045F
+                + attack * attackRoll(attackType, anticipation, impact, recovery);
+        head.xRot += attack * attackPitch(attackType, anticipation, impact, recovery);
         // The jaw and muzzle subtly open on each forceful exhale.
 
         // Follow only the skull's translation (idle bob), never its rotation.
@@ -383,9 +467,11 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         neckRoot.xRot = (float)Math.sin(time * 0.26F + personality * 4.0F) * 0.035F
                 + deepExhale * 0.055F - flight * 0.18F
                 - flightTransition * 0.12F - rush * 0.28F;
-        neckRoot.yRot = (float)Math.sin(time * 0.21F + personality * 2.0F) * 0.028F;
+        neckRoot.yRot = (float)Math.sin(time * 0.21F + personality * 2.0F) * 0.028F
+                + attack * attackYaw(attackType, anticipation, impact, recovery) * 0.42F;
         neckRoot.zRot = (float)Math.sin(time * 0.19F + personality * 3.0F) * 0.025F
-                + breath * 0.008F + rush * 0.055F;
+                + breath * 0.008F + rush * 0.055F
+                + attack * attackRoll(attackType, anticipation, impact, recovery) * 0.35F;
 
         // Spring-damper state gives each lock weight and inertia. A quick skull
         // turn injects momentum; the locks overshoot and gradually settle again.
@@ -517,6 +603,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     * (float)Math.sin(time * 1.7F - progress * 5.0F))
                     + flightTransition * (float)Math.sin(time * 2.2F - progress * 7.0F) * 0.12F
                     + rush * (0.12F + 0.08F * (float)Math.sin(time * 3.2F - progress * 8.0F));
+            float attackWave = attack * attackNeckWave(attackType, progress,
+                    anticipation, impact, recovery);
             // A soft travelling expansion runs from the skull down the upper neck.
             // It is stronger near the head and fades naturally along the long spine.
             float breathingMask = (1.0F - smoothstep((progress - 0.02F) / 0.42F));
@@ -526,7 +614,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
             float targetZ = randomNeckAngle(progress, seed, 2)
                     + waveMask * (slowNoise * 0.17F + midNoise * 0.065F
-                    + fineNoise * 0.022F + breathing + walkWave + flightWave);
+                    + fineNoise * 0.022F + breathing + walkWave + flightWave + attackWave);
             float targetX = randomNeckAngle(progress, seed, 0)
                     + waveMask * (smoothNoise(progress * spatialScale * 0.9F,
                     ageInTicks / (timeScale * 0.78F), seed ^ 0x13579BDF) * 0.15F
