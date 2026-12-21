@@ -91,24 +91,46 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     }
 
     /**
-     * Every summon receives 4-10 broad quarter-turn bends with individual
-     * positions, directions and widths. The entry and exit are eased, so the
-     * neck flows through each bend and returns to a skyward trajectory.
+     * Each summon gets 4-10 bends with independently randomised gaps, angles,
+     * direction, sharpness and dwell length. Weighted spacing creates visibly
+     * uneven distances between corners; narrow easing windows keep them sharp
+     * without producing snapping or unstable per-frame random jitter.
      */
     private static float randomBendPath(float progress, int seed) {
         int bendCount = 4 + Math.floorMod(seed, 7);
-        float spacing = 0.66F / bendCount;
+        float totalWeight = 0.0F;
+
+        // Random interval weights: one gap may be over three times another.
+        for (int bend = 0; bend < bendCount; bend++) {
+            totalWeight += 0.38F + random01(seed, bend, 20) * 1.72F;
+        }
+
+        float cumulativeWeight = 0.0F;
         float angle = 0.0F;
         for (int bend = 0; bend < bendCount; bend++) {
-            float jitter = random01(seed, bend, 11);
-            float start = 0.075F + bend * spacing + jitter * spacing * 0.12F;
-            float riseWidth = spacing * (0.15F + random01(seed, bend, 12) * 0.08F);
-            float hold = spacing * (0.22F + random01(seed, bend, 13) * 0.15F);
-            float fallWidth = spacing * (0.15F + random01(seed, bend, 14) * 0.08F);
+            float weight = 0.38F + random01(seed, bend, 20) * 1.72F;
+            float interval = 0.69F * weight / totalWeight;
+            float start = 0.065F + 0.69F * cumulativeWeight / totalWeight;
+
+            // Reserve a different fraction of each interval for the actual turn.
+            float turnFraction = 0.48F + random01(seed, bend, 21) * 0.30F;
+            float turnSpan = interval * turnFraction;
+
+            // Narrow ramps produce a crisp corner, with a tiny rounded shoulder.
+            float riseWidth = turnSpan * (0.055F + random01(seed, bend, 22) * 0.065F);
+            float fallWidth = turnSpan * (0.055F + random01(seed, bend, 23) * 0.075F);
+            float hold = Math.max(0.0F, turnSpan - riseWidth - fallWidth);
+
             float entering = smoothstep((progress - start) / riseWidth);
             float leaving = smoothstep((progress - (start + riseWidth + hold)) / fallWidth);
-            float direction = (bend % 2 == 0) ? 1.0F : -1.0F;
-            angle += direction * ((float)Math.PI / 2.0F) * (entering - leaving);
+
+            // Every bend has its own angle (42-158 degrees), not a repeated 90° turn.
+            float degrees = 42.0F + random01(seed, bend, 24) * 116.0F;
+            float turnRadians = degrees * ((float)Math.PI / 180.0F);
+            float direction = random01(seed, bend, 25) < 0.5F ? -1.0F : 1.0F;
+            angle += direction * turnRadians * (entering - leaving);
+
+            cumulativeWeight += weight;
         }
         return angle;
     }
