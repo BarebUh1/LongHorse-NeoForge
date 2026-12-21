@@ -26,6 +26,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.DustParticleOptions;
+import org.joml.Vector3f;
 import net.minecraft.util.Mth;
 
 public class LongHorseEntity extends PathfinderMob {
@@ -39,6 +41,7 @@ public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> ATTACK_TYPE = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> ATTACK_TICKS = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> GRABBED_TARGET_ID = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> THREAT_TARGET_ID = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
     private static final int ATTACK_ANIMATION_LENGTH = 48;
     private int threatMessageCooldown = 0;
 
@@ -67,6 +70,7 @@ public class LongHorseEntity extends PathfinderMob {
         builder.define(ATTACK_TYPE, 0);
         builder.define(ATTACK_TICKS, 0);
         builder.define(GRABBED_TARGET_ID, -1);
+        builder.define(THREAT_TARGET_ID, -1);
     }
 
     @Override
@@ -82,6 +86,19 @@ public class LongHorseEntity extends PathfinderMob {
         super.tick();
         setNoGravity(true);
         if (level().isClientSide) {
+            if (getThreatTargetId() >= 0 && tickCount % 2 == 0) {
+                DustParticleOptions rageDust = new DustParticleOptions(new Vector3f(0.78F, 0.015F, 0.025F), 1.15F);
+                for (int i = 0; i < 5; i++) {
+                    double angle = random.nextDouble() * Math.PI * 2.0D;
+                    double radius = 0.55D + random.nextDouble() * 0.8D;
+                    level().addParticle(rageDust,
+                            getX() + Math.cos(angle) * radius,
+                            getY() + 1.0D + random.nextDouble() * 2.4D,
+                            getZ() + Math.sin(angle) * radius,
+                            Math.cos(angle) * 0.012D, 0.025D,
+                            Math.sin(angle) * 0.012D);
+                }
+            }
             if (isFlying() && tickCount % 2 == 0) {
                 double speed = Math.sqrt((getX() - xo) * (getX() - xo)
                         + (getZ() - zo) * (getZ() - zo));
@@ -113,6 +130,10 @@ public class LongHorseEntity extends PathfinderMob {
         entityData.set(FLIGHT_BLEND, nextBlend);
 
         if (threatMessageCooldown > 0) threatMessageCooldown--;
+        if (getTarget() == null && getThreatTargetId() >= 0) {
+            entityData.set(THREAT_TARGET_ID, -1);
+            getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.38D);
+        }
         if (getPetTicks() > 0) entityData.set(PET_TICKS, getPetTicks() - 1);
         if (getAttackTicks() > 0) {
             applySpecialAttackMotion();
@@ -197,7 +218,7 @@ public class LongHorseEntity extends PathfinderMob {
     public boolean hurt(DamageSource source, float amount) {
         boolean damaged = super.hurt(source, amount);
         if (!damaged || level().isClientSide || !(source.getEntity() instanceof Player attacker)
-                || attacker == this) {
+                 ) {
             return damaged;
         }
 
@@ -208,7 +229,9 @@ public class LongHorseEntity extends PathfinderMob {
         setGuarding(false);
         setTarget(attacker);
         setAggressive(true);
-        getNavigation().moveTo(attacker, 1.45D);
+        entityData.set(THREAT_TARGET_ID, attacker.getId());
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.68D);
+        getNavigation().moveTo(attacker, 1.8D);
 
         // Avoid flooding chat and replaying the roar on every damage tick.
         if (threatMessageCooldown <= 0) {
@@ -220,7 +243,7 @@ public class LongHorseEntity extends PathfinderMob {
                     getBoundingBox().inflate(48.0D))) {
                 nearby.displayClientMessage(warning, false);
             }
-            playSound(SoundEvents.WARDEN_ROAR, 3.2F, 0.62F);
+            playSound(SoundEvents.WARDEN_ROAR, 6.0F, 0.48F);
         }
         return damaged;
     }
@@ -231,9 +254,10 @@ public class LongHorseEntity extends PathfinderMob {
         if (hit && !level().isClientSide) {
             // Eight basic strikes, a chained combo, a neck grab, or an aerial throw.
             int roll = random.nextInt(100);
-            int next = roll < 48 ? 1 + random.nextInt(8)
-                    : roll < 72 ? 9
-                    : roll < 88 ? 10 : 11;
+            int next = getTarget() instanceof Player && isAggressive()
+                    ? (roll < 55 ? 9 : roll < 82 ? 10 : 11)
+                    : (roll < 48 ? 1 + random.nextInt(8)
+                        : roll < 72 ? 9 : roll < 88 ? 10 : 11);
             if (next == getAttackType()) next = next == 11 ? 1 : next + 1;
             entityData.set(ATTACK_TYPE, next);
             entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_LENGTH);
@@ -318,6 +342,10 @@ public class LongHorseEntity extends PathfinderMob {
     public float getFlightBlend() { return entityData.get(FLIGHT_BLEND); }
     public float getFlightRush() { return entityData.get(FLIGHT_RUSH); }
     public int getAttackType() { return entityData.get(ATTACK_TYPE); }
+    public int getThreatTargetId() { return entityData.get(THREAT_TARGET_ID); }
+    public boolean isThreateningPlayer(Player player) {
+        return getThreatTargetId() == player.getId();
+    }
     public int getAttackTicks() { return entityData.get(ATTACK_TICKS); }
     public float getAttackProgress() {
         return getAttackTicks() > 0
