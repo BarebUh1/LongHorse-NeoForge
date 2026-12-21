@@ -66,18 +66,18 @@ public class LongHorseEntity extends PathfinderMob {
 
     @Override
     public void tick() {
-        super.tick();
-        setNoGravity(true);
-        if (level().isClientSide) return;
-
-        // Pin the far end of the neck 620 blocks above the first spawn point.
-        // The synced coordinates are immutable for this entity's lifetime.
-        if (!entityData.get(TAIL_ANCHOR_SET)) {
+        // Capture the anchor before navigation/physics can move the mob.
+        // This is a one-time world-space point, never derived from player position.
+        if (!level().isClientSide && !entityData.get(TAIL_ANCHOR_SET)) {
             entityData.set(TAIL_ANCHOR_X, (float)getX());
             entityData.set(TAIL_ANCHOR_Y, (float)getY() + 620.0F);
             entityData.set(TAIL_ANCHOR_Z, (float)getZ());
             entityData.set(TAIL_ANCHOR_SET, true);
         }
+
+        super.tick();
+        setNoGravity(true);
+        if (level().isClientSide) return;
 
         if (getPetTicks() > 0) entityData.set(PET_TICKS, getPetTicks() - 1);
         // Keep the ground-level navigation anchor stable. The visible skull
@@ -178,10 +178,13 @@ public class LongHorseEntity extends PathfinderMob {
         }
     }
 
+    public boolean hasTailAnchor() {
+        return entityData.get(TAIL_ANCHOR_SET);
+    }
+
     public Vec3 getTailAnchorPosition() {
-        if (!entityData.get(TAIL_ANCHOR_SET)) {
-            return new Vec3(getX(), getY() + 620.0D, getZ());
-        }
+        // Do not synthesize a moving fallback from the current entity/player position.
+        if (!hasTailAnchor()) return Vec3.ZERO;
         return new Vec3(entityData.get(TAIL_ANCHOR_X),
                 entityData.get(TAIL_ANCHOR_Y), entityData.get(TAIL_ANCHOR_Z));
     }

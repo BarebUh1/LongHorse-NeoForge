@@ -10,6 +10,7 @@ import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import ru.longhorse.mod.LongHorseEntity;
 
@@ -307,23 +308,36 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         head.zRot = (float)Math.sin(time * 0.23F + personality * 3.0F) * 0.045F;
         jaw.xRot = 0.012F + (float)Math.sin(time * 0.78F) * 0.016F + pet * 0.065F;
 
-        // The neck anchor is saved in world coordinates when the entity first spawns.
-        // Counter-rotate the neck root against body yaw so this point does not orbit
-        // around the entity when it turns or walks.
+        // Do not display a client-side fallback anchor recomputed from the
+        // moving entity. Wait until the server's one-time world position arrives.
+        if (!entity.hasTailAnchor()) {
+            neckAnchor.setPos(0.0F, 0.0F, 0.0F);
+            neckAnchor.xScale = 0.0F;
+            neckAnchor.yScale = 0.0F;
+            neckAnchor.zScale = 0.0F;
+            return;
+        }
+
+        // Use the interpolated render position and body yaw. Tick positions
+        // create visible drift while an entity or the camera moves between ticks.
+        float partialTick = Mth.clamp(ageInTicks - entity.tickCount, 0.0F, 1.0F);
+        Vec3 renderPosition = entity.getPosition(partialTick);
         Vec3 anchor = entity.getTailAnchorPosition();
-        // Vanilla rotates the rendered model by (180 - bodyYaw) around Y.
-        // Apply the inverse transform to the anchor offset before positioning
-        // the neck root, then cancel that yaw on the neck root itself.
-        float modelYaw = (180.0F - entity.yBodyRot) * ((float)Math.PI / 180.0F);
-        double dx = anchor.x - entity.getX();
-        double dz = anchor.z - entity.getZ();
+        float bodyYaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
+        float modelYaw = (180.0F - bodyYaw) * ((float)Math.PI / 180.0F);
+
+        double dx = anchor.x - renderPosition.x;
+        double dz = anchor.z - renderPosition.z;
         double cos = Math.cos(modelYaw);
         double sin = Math.sin(modelYaw);
         float anchorLocalX = (float)(dx * cos - dz * sin) * 16.0F;
         float anchorLocalZ = (float)(dx * sin + dz * cos) * 16.0F;
-        float anchorLocalY = (float)(-(anchor.y - entity.getY()) * 16.0D);
+        float anchorLocalY = (float)(-(anchor.y - renderPosition.y) * 16.0D);
 
         neckAnchor.setPos(anchorLocalX, anchorLocalY, anchorLocalZ);
+        neckAnchor.xScale = 1.0F;
+        neckAnchor.yScale = 1.0F;
+        neckAnchor.zScale = 1.0F;
         neckAnchor.xRot = 0.0F;
         neckAnchor.yRot = -modelYaw;
         neckAnchor.zRot = 0.0F;
