@@ -58,13 +58,12 @@ public class LongHorseEntity extends PathfinderMob {
     public void tick() {
         super.tick();
         setNoGravity(true);
-
         if (level().isClientSide) return;
 
         if (getPetTicks() > 0) entityData.set(PET_TICKS, getPetTicks() - 1);
 
-        // Keep the invisible navigation anchor steady on the ground.
-        // The visible skull and neck float through the model's own animation.
+        // The entity remains a ground-level navigation anchor; only its
+        // rendered skeleton floats. Prevent vertical drift from AI physics.
         if (getDeltaMovement().y != 0.0D) {
             setDeltaMovement(getDeltaMovement().x, 0.0D, getDeltaMovement().z);
         }
@@ -91,13 +90,11 @@ public class LongHorseEntity extends PathfinderMob {
 
     @Override
     public AABB getBoundingBoxForCulling() {
-        // The rendered arc is much larger and higher than the navigation anchor.
-        return super.getBoundingBoxForCulling().inflate(5.0D, 9.0D, 5.0D);
+        return super.getBoundingBoxForCulling().inflate(7.0D, 14.0D, 7.0D);
     }
 
     @Override
     public float getPickRadius() {
-        // Let the player open the GUI by clicking the hovering skull or neck.
         return 8.0F;
     }
 
