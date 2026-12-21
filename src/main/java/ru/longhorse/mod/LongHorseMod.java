@@ -1,0 +1,19 @@
+package ru.longhorse.mod;
+
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import ru.longhorse.mod.network.ModNetwork;
+
+@Mod(LongHorseMod.MOD_ID)
+public final class LongHorseMod {
+    public static final String MOD_ID = "longhorse";
+    public LongHorseMod(IEventBus modEventBus) {
+        ModEntities.ENTITY_TYPES.register(modEventBus);
+        modEventBus.addListener(this::registerAttributes);
+        ModNetwork.register(modEventBus);
+    }
+    private void registerAttributes(EntityAttributeCreationEvent event) {
+        event.put(ModEntities.LONG_HORSE.get(), LongHorseEntity.createAttributes().build());
+    }
+}
