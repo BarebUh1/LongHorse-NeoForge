@@ -28,7 +28,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private static final int MANE_START = 8;
     private static final int MANE_STEP = 10;
     private static final int MANE_COUNT = 59;
-    private static final int STRANDS_PER_TUFT = 8;
+    private static final int STRANDS_PER_TUFT = 24;
     private static final float[] TAPER = {
             1.00F, 0.96F, 0.89F, 0.80F, 0.69F, 0.57F,
             0.44F, 0.32F, 0.21F, 0.12F, 0.05F, 0.0F
@@ -176,14 +176,38 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             if (i >= MANE_START && i < SEGMENTS - 10
                     && (i - MANE_START) % MANE_STEP == 0) {
                 int strand = (i - MANE_START) / MANE_STEP;
-                float zOffset = ((strand % 4) - 1.5F) * 0.34F;
+                float zOffset = ((strand % 4) - 1.5F) * 0.28F;
 
                 PartDefinition tuft = segment.addOrReplaceChild(
                         String.format("mane_tuft_%03d", i),
                         CubeListBuilder.create(),
-                        PartPose.offset(0.0F, -8.70F, zOffset));
+                        PartPose.offset(0.0F, -8.82F, zOffset));
 
-                float[] strandX = {-1.50F, -1.05F, -0.62F, -0.20F, 0.22F, 0.66F, 1.10F, 1.52F};
+                for (int k = 0; k < STRANDS_PER_TUFT; k++) {
+                    // Six locks across and four rows deep create a rounded, full clump.
+                    int column = k % 6;
+                    int row = k / 6;
+                    float strandX = -2.18F + column * 0.87F + (row % 2) * 0.12F;
+                    float strandZ = -1.55F + row * 0.98F
+                            + (float)Math.sin((strand + k) * 1.7F) * 0.12F;
+
+                    // Four times the former 15-26px length: now 60-104px,
+                    // with a wider root and a narrower, softly tapered tip.
+                    float widthHair = 0.34F + ((strand * 3 + k * 5) % 5) * 0.075F;
+                    float depthHair = 0.26F + ((strand + k * 3) % 4) * 0.055F;
+                    float lengthHair = 60.0F + ((strand * 7 + k * 3) % 6) * 8.0F;
+
+                    CubeListBuilder hair = CubeListBuilder.create().texOffs(84, 36)
+                            .addBox(-widthHair / 2.0F, 0.0F, -depthHair / 2.0F,
+                                    widthHair, lengthHair * 0.72F, depthHair,
+                                    new CubeDeformation(0.055F))
+                            .addBox(-widthHair * 0.29F, lengthHair * 0.70F,
+                                    -depthHair * 0.23F, widthHair * 0.58F,
+                                    lengthHair * 0.30F, depthHair * 0.46F,
+                                    new CubeDeformation(0.025F));
+                    tuft.addOrReplaceChild(String.format("hair_%02d", k), hair,
+                            PartPose.offset(strandX, 0.0F, strandZ));
+                } {-1.50F, -1.05F, -0.62F, -0.20F, 0.22F, 0.66F, 1.10F, 1.52F};
                 float[] strandZ = {-0.34F, 0.18F, -0.12F, 0.32F, -0.28F, 0.10F, -0.18F, 0.34F};
                 for (int k = 0; k < STRANDS_PER_TUFT; k++) {
                     float widthHair = (k == 2 || k == 5) ? 0.34F : 0.48F + (k % 3) * 0.08F;
@@ -242,7 +266,11 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             float phase = time * 0.54F - i * 0.052F;
             float delayed = time * 0.35F - i * 0.034F + 0.65F;
             neck[i].zRot = corner + (float)Math.sin(phase) * (0.0045F + movement * 0.003F);
-            neck[i].xRot = (float)Math.sin(delayed) * 0.010F;
+            // Blend the first 18 neck joints into the back of the skull instead
+            // of letting the neck leave the cranium at a hard right angle.
+            float jointBlend = Math.max(0.0F, 1.0F - i / 18.0F);
+            float skullNeckAngle = 0.52F * jointBlend * jointBlend;
+            neck[i].xRot = skullNeckAngle + (float)Math.sin(delayed) * 0.010F;
             neck[i].yRot = (float)Math.sin(phase * 0.72F + 0.8F) * 0.010F;
             accumulatedZ += neck[i].zRot;
 
@@ -259,8 +287,13 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 maneTufts[maneIndex].yRot = (float)Math.sin(time * 0.44F + maneIndex * 0.58F) * 0.030F;
 
                 for (int k = 0; k < STRANDS_PER_TUFT; k++) {
-                    maneStrands[maneIndex][k].zRot =
-                            (float)Math.sin(time * 0.66F - maneIndex * 0.37F + k * 0.8F) * 0.025F;
+                    // Each long lock lags behind the base of its tuft, like loose hair.
+                    float strandPhase = time * 0.66F - maneIndex * 0.25F + k * 0.31F;
+                    maneStrands[maneIndex][k].zRot = (float)Math.sin(strandPhase) * 0.055F;
+                    maneStrands[maneIndex][k].xRot =
+                            (float)Math.sin(strandPhase * 0.78F + 0.6F) * 0.045F;
+                    maneStrands[maneIndex][k].yRot =
+                            (float)Math.cos(strandPhase * 0.62F) * 0.035F;
                 }
                 maneIndex++;
             }
