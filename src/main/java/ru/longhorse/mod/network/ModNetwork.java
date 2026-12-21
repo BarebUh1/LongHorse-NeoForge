@@ -23,7 +23,13 @@ public final class ModNetwork {
         if (!(entity instanceof LongHorseEntity horse) || !horse.isAlive() || player.distanceToSqr(horse) > 100.0D) return;
         switch (payload.action()) {
             case 0 -> horse.pet(player);
-            case 1 -> { horse.setFollowing(true); player.displayClientMessage(net.minecraft.network.chat.Component.literal("Длинная лошадь теперь следует за тобой."), true); }
+            case 1 -> {
+                boolean follow = !horse.isFollowing();
+                horse.setFollowing(follow);
+                player.displayClientMessage(net.minecraft.network.chat.Component.literal(follow
+                        ? "Длинная лошадь теперь следует за тобой."
+                        : "Длинная лошадь остановилась."), true);
+            }
             case 2 -> { horse.setStaying(true); player.displayClientMessage(net.minecraft.network.chat.Component.literal("Длинная лошадь будет ждать здесь."), true); }
             case 3 -> { horse.teleportTo(player.getX() + 1.0D, player.getY(), player.getZ() + 1.0D); player.displayClientMessage(net.minecraft.network.chat.Component.literal("Длинная лошадь телепортировалась к тебе."), true); }
             case 4 -> player.displayClientMessage(net.minecraft.network.chat.Component.literal("Длинная лошадь — мирный странник. Здоровье: " + Math.round(horse.getHealth()) + "/" + Math.round(horse.getMaxHealth())), true);

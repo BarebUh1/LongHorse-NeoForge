@@ -4,7 +4,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
@@ -19,17 +18,12 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 
 public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Boolean> FOLLOWING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> STAYING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> GUARDING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> PET_TICKS = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Float> TAIL_ANCHOR_X = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Float> TAIL_ANCHOR_Y = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Float> TAIL_ANCHOR_Z = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Boolean> TAIL_ANCHOR_SET = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -38,7 +32,7 @@ public class LongHorseEntity extends PathfinderMob {
 
     public static AttributeSupplier.Builder createAttributes() {
         return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH, 70.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.32D).add(Attributes.FOLLOW_RANGE, 40.0D)
+                .add(Attributes.MOVEMENT_SPEED, 0.38D).add(Attributes.FOLLOW_RANGE, 40.0D)
                 .add(Attributes.ATTACK_DAMAGE, 8.0D).add(Attributes.ATTACK_KNOCKBACK, 1.5D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.9D);
     }
@@ -50,31 +44,18 @@ public class LongHorseEntity extends PathfinderMob {
         builder.define(STAYING, false);
         builder.define(GUARDING, false);
         builder.define(PET_TICKS, 0);
-        builder.define(TAIL_ANCHOR_X, 0.0F);
-        builder.define(TAIL_ANCHOR_Y, 0.0F);
-        builder.define(TAIL_ANCHOR_Z, 0.0F);
-        builder.define(TAIL_ANCHOR_SET, false);
     }
 
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.25D, true));
-        this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.75D));
+        this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 1.0D));
         this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 16.0F));
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
     }
 
     @Override
     public void tick() {
-        // Capture the anchor before navigation/physics can move the mob.
-        // This is a one-time world-space point, never derived from player position.
-        if (!level().isClientSide && !entityData.get(TAIL_ANCHOR_SET)) {
-            entityData.set(TAIL_ANCHOR_X, (float)getX());
-            entityData.set(TAIL_ANCHOR_Y, (float)getY() + 620.0F);
-            entityData.set(TAIL_ANCHOR_Z, (float)getZ());
-            entityData.set(TAIL_ANCHOR_SET, true);
-        }
-
         super.tick();
         setNoGravity(true);
         if (level().isClientSide) return;
@@ -100,9 +81,17 @@ public class LongHorseEntity extends PathfinderMob {
             }
         }
 
-        if (isFollowing() && !isStaying() && owner != null && (!isGuarding() || getTarget() == null)) {
-            if (distanceToSqr(owner) > 4.0D) getNavigation().moveTo(owner, 1.15D);
-            else getNavigation().stop();
+        if (isFollowing() && !isStaying() && owner != null
+                && (!isGuarding() || getTarget() == null)) {
+            if (distanceToSqr(owner) > 9.0D) {
+                // Re-path periodically instead of every tick. Constantly resetting
+                // navigation prevents the mob from actually completing its movement.
+                if (getNavigation().isDone() || tickCount % 10 == 0) {
+                    getNavigation().moveTo(owner, 1.25D);
+                }
+            } else {
+                getNavigation().stop();
+            }
         }
     }
 
@@ -135,7 +124,11 @@ public class LongHorseEntity extends PathfinderMob {
 
     public void setFollowing(boolean value) {
         entityData.set(FOLLOWING, value);
-        if (value) entityData.set(STAYING, false);
+        if (value) {
+            entityData.set(STAYING, false);
+        } else {
+            getNavigation().stop();
+        }
     }
 
     public void setStaying(boolean value) {
@@ -154,39 +147,6 @@ public class LongHorseEntity extends PathfinderMob {
         } else if (getTarget() instanceof Monster) {
             setTarget(null);
         }
-    }
-
-    @Override
-    public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        if (entityData.get(TAIL_ANCHOR_SET)) {
-            tag.putDouble("LongHorseTailAnchorX", entityData.get(TAIL_ANCHOR_X));
-            tag.putDouble("LongHorseTailAnchorY", entityData.get(TAIL_ANCHOR_Y));
-            tag.putDouble("LongHorseTailAnchorZ", entityData.get(TAIL_ANCHOR_Z));
-            tag.putBoolean("LongHorseTailAnchorSet", true);
-        }
-    }
-
-    @Override
-    public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        if (tag.getBoolean("LongHorseTailAnchorSet")) {
-            entityData.set(TAIL_ANCHOR_X, (float)tag.getDouble("LongHorseTailAnchorX"));
-            entityData.set(TAIL_ANCHOR_Y, (float)tag.getDouble("LongHorseTailAnchorY"));
-            entityData.set(TAIL_ANCHOR_Z, (float)tag.getDouble("LongHorseTailAnchorZ"));
-            entityData.set(TAIL_ANCHOR_SET, true);
-        }
-    }
-
-    public boolean hasTailAnchor() {
-        return entityData.get(TAIL_ANCHOR_SET);
-    }
-
-    public Vec3 getTailAnchorPosition() {
-        // Do not synthesize a moving fallback from the current entity/player position.
-        if (!hasTailAnchor()) return Vec3.ZERO;
-        return new Vec3(entityData.get(TAIL_ANCHOR_X),
-                entityData.get(TAIL_ANCHOR_Y), entityData.get(TAIL_ANCHOR_Z));
     }
 
     /**
