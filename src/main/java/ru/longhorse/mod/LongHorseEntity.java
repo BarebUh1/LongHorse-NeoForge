@@ -9,6 +9,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -20,12 +21,15 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.util.Mth;
 
 public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Boolean> FOLLOWING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> STAYING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> GUARDING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> PET_TICKS = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> FLYING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -46,6 +50,7 @@ public class LongHorseEntity extends PathfinderMob {
         builder.define(STAYING, false);
         builder.define(GUARDING, false);
         builder.define(PET_TICKS, 0);
+        builder.define(FLYING, false);
     }
 
     @Override
@@ -63,11 +68,40 @@ public class LongHorseEntity extends PathfinderMob {
         if (level().isClientSide) return;
 
         if (getPetTicks() > 0) entityData.set(PET_TICKS, getPetTicks() - 1);
+        Player owner = level().getNearestPlayer(this, 64.0D);
+
+        // Fly directly in 3D space while following the nearest player.
+        if (isFlying()) {
+            getNavigation().stop();
+            if (isFollowing() && !isStaying() && owner != null) {
+                Vec3 look = owner.getLookAngle();
+                Vec3 target = new Vec3(owner.getX() - look.x * 3.0D,
+                        owner.getY() + 2.4D, owner.getZ() - look.z * 3.0D);
+                Vec3 offset = target.subtract(position());
+                Vec3 velocity = offset.scale(0.075D)
+                        .subtract(getDeltaMovement().scale(0.18D));
+                double speed = velocity.length();
+                if (speed > 0.48D) velocity = velocity.scale(0.48D / speed);
+                move(MoverType.SELF, velocity);
+                setDeltaMovement(Vec3.ZERO);
+                if (velocity.horizontalDistanceSqr() > 0.0004D) {
+                    float targetYaw = (float)(Mth.atan2(-velocity.x, velocity.z) * (180.0D / Math.PI));
+                    setYRot(Mth.rotLerp(0.18F, getYRot(), targetYaw));
+                    yRotO = getYRot();
+                }
+                float targetPitch = (float)(-Mth.atan2(velocity.y,
+                        Math.max(0.001D, velocity.horizontalDistance())) * (180.0D / Math.PI));
+                setXRot(Mth.rotLerp(0.12F, getXRot(), targetPitch));
+                xRotO = getXRot();
+            } else {
+                setDeltaMovement(Vec3.ZERO);
+            }
+            return;
+        }
+
         if (getDeltaMovement().y != 0.0D) {
             setDeltaMovement(getDeltaMovement().x, 0.0D, getDeltaMovement().z);
         }
-
-        Player owner = level().getNearestPlayer(this, 32.0D);
         if (isGuarding() && owner != null) {
             Monster threat = level().getEntitiesOfClass(Monster.class, getBoundingBox().inflate(20.0D),
                     mob -> mob.isAlive() && mob.distanceToSqr(owner) <= 196.0D)
@@ -134,9 +168,20 @@ public class LongHorseEntity extends PathfinderMob {
     public boolean isFollowing() { return entityData.get(FOLLOWING); }
     public boolean isStaying() { return entityData.get(STAYING); }
     public boolean isGuarding() { return entityData.get(GUARDING); }
+    public boolean isFlying() { return entityData.get(FLYING); }
+
+    public void setFlying(boolean value) {
+        entityData.set(FLYING, value);
+        if (value) {
+            setFollowing(true);
+            entityData.set(STAYING, false);
+            getNavigation().stop();
+        }
+    }
 
     public void setFollowing(boolean value) {
         entityData.set(FOLLOWING, value);
+        if (!value) entityData.set(FLYING, false);
         if (value) {
             entityData.set(STAYING, false);
         } else {
@@ -148,6 +193,7 @@ public class LongHorseEntity extends PathfinderMob {
         entityData.set(STAYING, value);
         if (value) {
             entityData.set(FOLLOWING, false);
+            entityData.set(FLYING, false);
             getNavigation().stop();
         }
     }
