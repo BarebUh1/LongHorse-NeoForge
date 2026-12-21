@@ -55,10 +55,10 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         for (int station = 0; station < MANE_STATIONS; station++) {
             ModelPart anchor = neck[station * 20];
             for (int side = 0; side < MANE_SIDES; side++) {
-                ModelPart root = anchor.getChild(String.format("mane_root_%02d_%d", station, side));
+                ModelPart maneRootPart = anchor.getChild(String.format("mane_root_%02d_%d", station, side));
                 int group = station * MANE_SIDES + side;
                 for (int lock = 0; lock < MANE_LOCKS; lock++) {
-                    maneLocks[group][lock] = root.getChild("lock_" + lock);
+                    maneLocks[group][lock] = maneRootPart.getChild("lock_" + lock);
                 }
             }
         }
