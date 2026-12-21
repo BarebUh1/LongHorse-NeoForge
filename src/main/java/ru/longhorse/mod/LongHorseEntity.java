@@ -10,6 +10,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.PathfinderMob;
@@ -39,6 +40,7 @@ public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> ATTACK_TICKS = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> GRABBED_TARGET_ID = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
     private static final int ATTACK_ANIMATION_LENGTH = 48;
+    private int threatMessageCooldown = 0;
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -110,6 +112,7 @@ public class LongHorseEntity extends PathfinderMob {
                 : Math.max(0.0F, blend - 0.035F);
         entityData.set(FLIGHT_BLEND, nextBlend);
 
+        if (threatMessageCooldown > 0) threatMessageCooldown--;
         if (getPetTicks() > 0) entityData.set(PET_TICKS, getPetTicks() - 1);
         if (getAttackTicks() > 0) {
             applySpecialAttackMotion();
@@ -188,6 +191,38 @@ public class LongHorseEntity extends PathfinderMob {
                 getNavigation().stop();
             }
         }
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        boolean damaged = super.hurt(source, amount);
+        if (!damaged || level().isClientSide || !(source.getEntity() instanceof Player attacker)
+                || attacker == this) {
+            return damaged;
+        }
+
+        // A player who harms Long Horse becomes its hostile target.
+        setFlying(false);
+        setFollowing(false);
+        setStaying(false);
+        setGuarding(false);
+        setTarget(attacker);
+        setAggressive(true);
+        getNavigation().moveTo(attacker, 1.45D);
+
+        // Avoid flooding chat and replaying the roar on every damage tick.
+        if (threatMessageCooldown <= 0) {
+            threatMessageCooldown = 80;
+            net.minecraft.network.chat.Component warning =
+                    net.minecraft.network.chat.Component.literal(
+                            "§4[УГРОЗА] Long Horse запомнил того, кто причинил ему боль. БЕГИ!");
+            for (Player nearby : level().getEntitiesOfClass(Player.class,
+                    getBoundingBox().inflate(48.0D))) {
+                nearby.displayClientMessage(warning, false);
+            }
+            playSound(SoundEvents.WARDEN_ROAR, 3.2F, 0.62F);
+        }
+        return damaged;
     }
 
     @Override
