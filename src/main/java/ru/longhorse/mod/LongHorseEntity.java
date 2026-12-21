@@ -89,8 +89,8 @@ public class LongHorseEntity extends PathfinderMob {
 
     @Override
     public AABB getBoundingBoxForCulling() {
-        // The 280-piece extended tail can extend far beyond the navigation anchor.
-        return super.getBoundingBoxForCulling().inflate(150.0D, 150.0D, 150.0D);
+        // The 600-piece tail is longer than typical player render distance.
+        return super.getBoundingBoxForCulling().inflate(500.0D, 500.0D, 500.0D);
     }
 
     @Override

@@ -20,14 +20,15 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(
             ResourceLocation.fromNamespaceAndPath("longhorse", "long_horse"), "main");
 
-    private static final int SEGMENTS = 280;
+    private static final int SEGMENTS = 600;
+    private static final float SEGMENT_SPACING = 12.5F;
     // Alternating right-angle runs form a tall, elongated rectangular path.
     // Four paired turns return the final segment to a vertical upward direction.
-    private static final int[] RUN_STARTS = {0, 64, 128, 192, 256};
+    private static final int[] RUN_STARTS = {0, 120, 240, 360, 480};
     private static final int MANE_START = 8;
-    private static final int MANE_STEP = 9;
-    private static final int MANE_COUNT = 30;
-    private static final int STRANDS_PER_TUFT = 4;
+    private static final int MANE_STEP = 10;
+    private static final int MANE_COUNT = 59;
+    private static final int STRANDS_PER_TUFT = 8;
     private static final float[] TAPER = {
             1.00F, 0.96F, 0.89F, 0.80F, 0.69F, 0.57F,
             0.44F, 0.32F, 0.21F, 0.12F, 0.05F, 0.0F
@@ -161,13 +162,13 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             // Same aged-ivory surface as the skull, with a raised dorsal ridge.
             CubeListBuilder section = CubeListBuilder.create().texOffs(32, 0)
                     .addBox(-width / 2.0F, -8.78F, -depth / 2.0F,
-                            width, 10.45F, depth, new CubeDeformation(0.38F))
+                            width, 17.10F, depth, new CubeDeformation(0.38F))
                     .texOffs(100, 36)
                     .addBox(-0.92F, -8.30F, -depth / 2.0F - 0.18F,
-                            1.84F, 9.35F, 0.42F, new CubeDeformation(0.16F));
+                            1.84F, 16.0F, 0.42F, new CubeDeformation(0.16F));
 
             PartPose pivot = i == 0 ? PartPose.offset(0.0F, 0.0F, 3.25F)
-                    : PartPose.offset(0.0F, -7.1F, 0.0F);
+                    : PartPose.offset(0.0F, -SEGMENT_SPACING, 0.0F);
             PartDefinition segment = parent.addOrReplaceChild(
                     String.format("neck_%03d", i), section, pivot);
 
@@ -180,18 +181,19 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 PartDefinition tuft = segment.addOrReplaceChild(
                         String.format("mane_tuft_%03d", i),
                         CubeListBuilder.create(),
-                        PartPose.offset(0.0F, -8.15F, zOffset));
+                        PartPose.offset(0.0F, -8.70F, zOffset));
 
-                float[] strandX = {-1.05F, -0.36F, 0.34F, 1.02F};
-                float[] strandZ = {-0.22F, 0.12F, -0.12F, 0.23F};
+                float[] strandX = {-1.50F, -1.05F, -0.62F, -0.20F, 0.22F, 0.66F, 1.10F, 1.52F};
+                float[] strandZ = {-0.34F, 0.18F, -0.12F, 0.32F, -0.28F, 0.10F, -0.18F, 0.34F};
                 for (int k = 0; k < STRANDS_PER_TUFT; k++) {
-                    float widthHair = (k == 1) ? 0.34F : 0.43F;
-                    float lengthHair = 10.0F + ((strand + k * 2) % 5) * 2.2F;
+                    float widthHair = (k == 2 || k == 5) ? 0.34F : 0.48F + (k % 3) * 0.08F;
+                    float lengthHair = 15.0F + ((strand * 3 + k * 2) % 6) * 2.2F;
                     CubeListBuilder hair = CubeListBuilder.create().texOffs(84, 36)
                             .addBox(-widthHair / 2.0F, 0.0F, -0.14F,
-                                    widthHair, lengthHair, 0.28F, new CubeDeformation(0.035F))
-                            .addBox(-widthHair * 0.30F, lengthHair - 1.0F, -0.10F,
-                                    widthHair * 0.60F, 3.0F, 0.20F);
+                                    widthHair, lengthHair - 2.5F, 0.28F,
+                                    new CubeDeformation(0.04F))
+                            .addBox(-widthHair * 0.28F, lengthHair - 2.6F, -0.10F,
+                                    widthHair * 0.56F, 3.2F, 0.20F);
                     tuft.addOrReplaceChild(String.format("hair_%02d", k), hair,
                             PartPose.offset(strandX[k], 0.0F, strandZ[k]));
                 }
@@ -206,14 +208,14 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     @Override
     public void setupAnim(LongHorseEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
-        float time = ageInTicks * 0.020F;
+        float time = ageInTicks * 0.018F;
         float pet = entity.getPetTicks() > 0
                 ? (float)Math.sin((32 - entity.getPetTicks()) / 32.0F * Math.PI) : 0.0F;
         float movement = (float)Math.min(1.0D,
                 entity.getDeltaMovement().horizontalDistance() * 2.0D);
 
         // Lower the skull towards the entity hitbox; the final tail run rises high above it.
-        rootPart.y = -8.0F + (float)Math.sin(time * 0.74F) * 1.2F
+        rootPart.y = 10.0F + (float)Math.sin(time * 0.74F) * 1.2F
                 + (float)Math.sin(time * 0.19F) * 0.35F;
         rootPart.x = (float)Math.sin(time * 0.18F) * 0.45F;
         rootPart.z = (float)Math.cos(time * 0.15F) * 0.40F;
