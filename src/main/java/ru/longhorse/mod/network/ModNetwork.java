@@ -15,7 +15,7 @@ public final class ModNetwork {
     }
     private static void handle(HorseActionPayload payload, IPayloadContext context) {
         if (!(context.player() instanceof ServerPlayer player)) return;
-        if (payload.action() < 0 || payload.action() > 4) return;
+        if (payload.action() < 0 || payload.action() > 5) return;
         var entity = player.serverLevel().getEntity(payload.entityId());
         if (!(entity instanceof LongHorseEntity horse) || !horse.isAlive() || player.distanceToSqr(horse) > 100.0D) return;
         switch (payload.action()) {
@@ -24,6 +24,7 @@ public final class ModNetwork {
             case 2 -> { horse.setStaying(true); player.displayClientMessage(net.minecraft.network.chat.Component.literal("Длинная лошадь будет ждать здесь."), true); }
             case 3 -> { horse.teleportTo(player.getX() + 1.0D, player.getY(), player.getZ() + 1.0D); player.displayClientMessage(net.minecraft.network.chat.Component.literal("Длинная лошадь телепортировалась к тебе."), true); }
             case 4 -> player.displayClientMessage(net.minecraft.network.chat.Component.literal("Длинная лошадь — мирный странник. Здоровье: " + Math.round(horse.getHealth()) + "/" + Math.round(horse.getMaxHealth())), true);
+            case 5 -> horse.setDefending(!horse.isDefending(), player);
         }
     }
     public static void send(int entityId, int action) { PacketDistributor.sendToServer(new HorseActionPayload(entityId, action)); }

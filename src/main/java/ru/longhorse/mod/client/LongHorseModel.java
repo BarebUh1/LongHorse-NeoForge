@@ -3,7 +3,7 @@ package ru.longhorse.mod.client;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.PartPose;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
@@ -13,7 +13,7 @@ import ru.longhorse.mod.LongHorseEntity;
 
 public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath("longhorse", "long_horse"), "main");
-    private final ModelPart rootPart, neckBase, neckMiddle, neckTop, head, muzzle, leftEar, rightEar;
+    private final ModelPart rootPart, neckBase, neckMiddle, neckTop, head, muzzle, leftEar, rightEar, leftEye, rightEye;
 
     public LongHorseModel(ModelPart root) {
         super();
@@ -25,6 +25,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         muzzle = head.getChild("muzzle");
         leftEar = head.getChild("left_ear");
         rightEar = head.getChild("right_ear");
+        leftEye = head.getChild("left_eye");
+        rightEye = head.getChild("right_eye");
     }
     @Override public ModelPart root() { return rootPart; }
 
@@ -42,20 +44,25 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         head.addOrReplaceChild("right_eye", CubeListBuilder.create().texOffs(96, 96).addBox(3.05F, -2, -2, 1, 2, 2), PartPose.ZERO);
         return LayerDefinition.create(mesh, 128, 128);
     }
+
     @Override public void setupAnim(LongHorseEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        float idle = ageInTicks * 0.045F;
-        float movement = Math.min(1.0F, limbSwingAmount);
+        float idle = ageInTicks * 0.035F;
+        float gait = Math.min(1.0F, limbSwingAmount);
         float pet = entity.getPetTicks() > 0 ? (float)Math.sin((32 - entity.getPetTicks()) / 32.0F * Math.PI) : 0.0F;
-        neckBase.xRot = 0.08F + pet * 0.18F + (float)Math.sin(idle) * 0.035F + (float)Math.sin(limbSwing * 0.45F) * 0.10F * movement;
-        neckBase.zRot = (float)Math.sin(idle * 0.7F) * 0.045F;
-        neckMiddle.xRot = -0.10F + (float)Math.sin(idle + 0.8F) * 0.055F + (float)Math.sin(limbSwing * 0.45F - 0.5F) * 0.14F * movement;
-        neckMiddle.zRot = (float)Math.sin(idle * 0.7F + 0.7F) * 0.07F;
-        neckTop.xRot = -0.08F + (float)Math.sin(idle + 1.5F) * 0.045F;
-        neckTop.zRot = (float)Math.sin(idle + 1.0F) * 0.035F;
-        head.yRot = netHeadYaw * ((float)Math.PI / 180F) * 0.65F + (float)Math.sin(idle * 0.55F) * 0.08F;
-        head.xRot = headPitch * ((float)Math.PI / 180F) * 0.45F - pet * 0.28F + (float)Math.sin(idle * 0.8F) * 0.035F;
-        muzzle.xRot = (float)Math.sin(idle + 1.0F) * 0.025F;
-        leftEar.zRot = -0.06F + (float)Math.sin(idle * 1.7F) * 0.035F;
-        rightEar.zRot = 0.06F - (float)Math.sin(idle * 1.7F) * 0.035F;
+        float alert = entity.isDefending() ? 1.0F : 0.0F;
+        neckBase.xRot = 0.055F + pet * 0.20F + (float)Math.sin(idle) * 0.035F + (float)Math.sin(limbSwing * 0.42F) * 0.12F * gait - alert * 0.08F;
+        neckBase.zRot = (float)Math.sin(idle * 0.72F) * 0.05F;
+        neckMiddle.xRot = -0.09F + (float)Math.sin(idle + 0.75F) * 0.06F + (float)Math.sin(limbSwing * 0.42F - 0.45F) * 0.16F * gait;
+        neckMiddle.zRot = (float)Math.sin(idle * 0.72F + 0.7F) * 0.075F;
+        neckTop.xRot = -0.07F + (float)Math.sin(idle + 1.45F) * 0.05F - alert * 0.12F;
+        neckTop.zRot = (float)Math.sin(idle + 1.0F) * 0.04F;
+        head.yRot = netHeadYaw * ((float)Math.PI / 180F) * 0.65F + (float)Math.sin(idle * 0.5F) * 0.09F;
+        head.xRot = headPitch * ((float)Math.PI / 180F) * 0.45F - pet * 0.30F + (float)Math.sin(idle * 0.8F) * 0.04F - alert * 0.10F;
+        muzzle.xRot = (float)Math.sin(idle + 1.0F) * 0.03F;
+        leftEar.zRot = -0.06F + (float)Math.sin(idle * 1.8F) * 0.045F;
+        rightEar.zRot = 0.06F - (float)Math.sin(idle * 1.8F) * 0.045F;
+        float blink = Math.max(0.08F, (float)Math.pow(Math.max(0.0F, Math.sin(ageInTicks * 0.045F)), 28));
+        leftEye.yScale = blink;
+        rightEye.yScale = blink;
     }
 }
