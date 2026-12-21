@@ -16,7 +16,7 @@ public final class LongHorseChaseSound extends AbstractTickableSoundInstance {
     private final int horseId;
 
     public LongHorseChaseSound(int horseId) {
-        super(SoundEvents.AMBIENT_CAVE, SoundSource.AMBIENT, RandomSource.create());
+        super(SoundEvents.AMBIENT_CAVE.value(), SoundSource.AMBIENT, RandomSource.create());
         this.horseId = horseId;
         this.looping = true;
         this.delay = 0;
