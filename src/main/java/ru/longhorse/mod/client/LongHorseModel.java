@@ -184,6 +184,25 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 .addBox(-0.08F, -1.45F, -1.75F, 0.18F, 2.9F, 3.5F),
                 PartPose.offset(4.82F, -1.0F, -2.55F));
 
+        // Pronounced supraorbital bone crests; these are solid bone arches,
+        // not eyelids. The cavities below remain completely hollow.
+        head.addOrReplaceChild("left_brow_ridge", CubeListBuilder.create()
+                .texOffs(72, 72)
+                .addBox(-0.48F, -0.62F, -2.85F, 0.96F, 1.25F, 5.7F,
+                        new CubeDeformation(0.20F))
+                .texOffs(72, 82)
+                .addBox(-0.62F, -0.34F, -2.25F, 1.24F, 0.72F, 4.5F,
+                        new CubeDeformation(0.16F)),
+                PartPose.offset(-4.88F, -2.42F, -2.55F));
+        head.addOrReplaceChild("right_brow_ridge", CubeListBuilder.create()
+                .texOffs(72, 72)
+                .addBox(-0.48F, -0.62F, -2.85F, 0.96F, 1.25F, 5.7F,
+                        new CubeDeformation(0.20F))
+                .texOffs(72, 82)
+                .addBox(-0.62F, -0.34F, -2.25F, 1.24F, 0.72F, 4.5F,
+                        new CubeDeformation(0.16F)),
+                PartPose.offset(4.88F, -2.42F, -2.55F));
+
         // Two separate nasal openings.
         head.addOrReplaceChild("left_nostril", CubeListBuilder.create().texOffs(0, 48)
                 .addBox(-0.30F, -0.22F, -0.12F, 0.60F, 0.44F, 0.30F),
