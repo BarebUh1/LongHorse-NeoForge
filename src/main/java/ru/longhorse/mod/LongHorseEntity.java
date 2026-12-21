@@ -1,8 +1,10 @@
 package ru.longhorse.mod;
 
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -61,8 +63,6 @@ public class LongHorseEntity extends PathfinderMob {
         if (level().isClientSide) return;
 
         if (getPetTicks() > 0) entityData.set(PET_TICKS, getPetTicks() - 1);
-        // Keep the ground-level navigation anchor stable. The visible skull
-        // and 10x tail float independently in the renderer's model pose.
         if (getDeltaMovement().y != 0.0D) {
             setDeltaMovement(getDeltaMovement().x, 0.0D, getDeltaMovement().z);
         }
@@ -84,8 +84,6 @@ public class LongHorseEntity extends PathfinderMob {
         if (isFollowing() && !isStaying() && owner != null
                 && (!isGuarding() || getTarget() == null)) {
             if (distanceToSqr(owner) > 9.0D) {
-                // Re-path periodically instead of every tick. Constantly resetting
-                // navigation prevents the mob from actually completing its movement.
                 if (getNavigation().isDone() || tickCount % 10 == 0) {
                     getNavigation().moveTo(owner, 1.25D);
                 }
@@ -96,8 +94,23 @@ public class LongHorseEntity extends PathfinderMob {
     }
 
     @Override
+    protected SoundEvent getAmbientSound() {
+        return ModSounds.LONG_HORSE_BREATH.get();
+    }
+
+    @Override
+    protected int getAmbientSoundInterval() {
+        // Heavy, slow breathing rather than a frequent creature idle noise.
+        return 105 + random.nextInt(65);
+    }
+
+    @Override
+    protected float getSoundVolume() {
+        return 0.85F;
+    }
+
+    @Override
     public AABB getBoundingBoxForCulling() {
-        // The 840-piece skyward tail is longer than typical player render distance.
         return super.getBoundingBoxForCulling().inflate(800.0D, 800.0D, 800.0D);
     }
 
@@ -149,10 +162,6 @@ public class LongHorseEntity extends PathfinderMob {
         }
     }
 
-    /**
-     * Stable per-entity seed. The UUID is unique for each summon and synchronized
-     * to the client, so the same randomized animation is computed on both sides.
-     */
     public int getAnimationSeed() {
         java.util.UUID uuid = getUUID();
         long mixed = uuid.getMostSignificantBits() ^ (uuid.getLeastSignificantBits() >>> 32);
