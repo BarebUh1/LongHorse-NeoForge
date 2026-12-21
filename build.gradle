@@ -96,6 +96,14 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
                                 + stain * 0.9D + pore - patina
                         b = 157.0D + grain * 2.1D + cloud * 0.38D + marble * 0.52D
                                 + stain * 0.78D + pore - patina * 0.8D
+                    } else if (kind == 'mane') {
+                        // Near-black hair with a restrained warm sheen along the strands.
+                        double filament = Math.sin(x * 0.11D + Math.sin(y * 0.025D) * 1.8D) * 3.0D
+                                + Math.sin(x * 0.035D - y * 0.04D) * 1.6D
+                        double glint = random.nextDouble() < 0.035D ? 8.0D : 0.0D
+                        r = 7.0D + grain * 1.9D + filament + glint
+                        g = 7.0D + grain * 1.7D + filament * 0.92D + glint * 0.88D
+                        b = 8.0D + grain * 1.5D + filament * 0.78D + glint * 0.95D
                     } else if (kind == 'tooth') {
                         double enamel = Math.sin(ny * Math.PI) * 9.0D + cloud * 0.3D + grain * 1.5D
                         r = 232.0D + enamel
@@ -122,10 +130,10 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
         }
 
         // Neck zones: a light bone collar followed by three alternating umber hides.
-        paintTile(0, 0, 28, 18, 'dark', 401)
+        paintTile(0, 0, 28, 18, 'bone', 401)
         paintTile(32, 0, 28, 18, 'bone', 402)
-        paintTile(64, 0, 28, 18, 'dark', 403)
-        paintTile(96, 0, 28, 18, 'dark', 404)
+        paintTile(64, 0, 28, 18, 'bone', 403)
+        paintTile(96, 0, 28, 18, 'bone', 404)
 
         // Cranium, nasal bridge, muzzle, jaw, cheek plates and brow ridges.
         paintTile(0, 18, 32, 15, 'bone', 405)
@@ -137,40 +145,27 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
         paintTile(40, 36, 20, 10, 'bone', 411)
         paintTile(0, 48, 12, 6, 'nostril', 412)
         paintTile(20, 48, 24, 12, 'bone', 413)
-        paintTile(84, 36, 16, 14, 'dark', 414)
+        paintTile(84, 36, 16, 14, 'mane', 414)
         paintTile(100, 36, 24, 14, 'bone', 415)
 
         def graphics = atlas.createGraphics()
         graphics.setStroke(new BasicStroke(1.0F, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND))
         def detail = new Random(20261222L)
 
-        // Fine warm strands, black grooves and small pits in the dark hide.
-        def darkTiles = [[0,0,28,18],[64,0,28,18],[96,0,28,18],[84,36,16,14]]
-        for (def tile : darkTiles) {
-            int u = tile[0] as int, v = tile[1] as int
-            int w = tile[2] as int, h = tile[3] as int
-            for (int i = 0; i < 180; i++) {
-                int x = u * scale + detail.nextInt(w * scale)
-                int y = v * scale + detail.nextInt(h * scale)
-                int length = 8 + detail.nextInt(78)
-                int drift = detail.nextInt(7) - 3
-                graphics.setColor(new Color(112, 67, 43, 40 + detail.nextInt(90)))
-                graphics.drawLine(x, y, x + drift,
-                        Math.min((v + h) * scale - 1, y + length))
-            }
-            for (int i = 0; i < 560; i++) {
-                int x = u * scale + detail.nextInt(w * scale)
-                int y = v * scale + detail.nextInt(h * scale)
-                int size = 1 + detail.nextInt(3)
-                graphics.setColor(new Color(5, 4, 4, 45 + detail.nextInt(80)))
-                graphics.fillOval(x, y, size, size)
-            }
+        // Fine black hair filaments with a subtle warm sheen.
+        for (int i = 0; i < 220; i++) {
+            int x = 84 * scale + detail.nextInt(16 * scale)
+            int y = 36 * scale + detail.nextInt(14 * scale)
+            int length = 4 + detail.nextInt(38)
+            graphics.setColor(new Color(58, 51, 47, 45 + detail.nextInt(85)))
+            graphics.drawLine(x, y, x + detail.nextInt(5) - 2,
+                    Math.min(50 * scale - 1, y + length))
         }
 
         // Fine branching cracks and mineral speckles on old bone.
-        def boneTiles = [[32,0,28,18],[0,18,32,15],[34,18,32,15],
-                         [68,18,28,11],[20,36,18,10],[40,36,20,10],
-                         [20,48,24,12],[100,36,24,14]]
+        def boneTiles = [[0,0,28,18],[32,0,28,18],[64,0,28,18],[96,0,28,18],
+                         [0,18,32,15],[34,18,32,15],[68,18,28,11],
+                         [20,36,18,10],[40,36,20,10],[20,48,24,12],[100,36,24,14]]
         for (def tile : boneTiles) {
             int u = tile[0] as int, v = tile[1] as int
             int w = tile[2] as int, h = tile[3] as int
