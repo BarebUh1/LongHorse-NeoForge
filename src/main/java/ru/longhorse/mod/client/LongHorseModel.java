@@ -35,6 +35,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private final ModelPart rootPart;
     private final ModelPart head;
     private final ModelPart neckRoot;
+    private final ModelPart skullManeRoot;
+    private final ModelPart[] skullManeLocks = new ModelPart[4];
     private final ModelPart[] neck = new ModelPart[SEGMENTS];
     private final float[][] maneSwing = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
     private final float[][] maneVelocity = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
@@ -47,6 +49,10 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     public LongHorseModel(ModelPart root) {
         rootPart = root;
         head = root.getChild("head");
+        skullManeRoot = head.getChild("skull_mane");
+        for (int i = 0; i < skullManeLocks.length; i++) {
+            skullManeLocks[i] = skullManeRoot.getChild("skull_lock_" + i);
+        }
         neckRoot = root.getChild("neck_root");
         neck[0] = neckRoot.getChild("neck_000");
         for (int i = 1; i < neck.length; i++) {
@@ -224,6 +230,21 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                         new CubeDeformation(0.16F)),
                 PartPose.offset(4.88F, -2.42F, -2.55F));
 
+        // Four loose forelock strands sit above the brow. During rare strong
+        // gusts they sweep diagonally across the upper skull and briefly veil
+        // part of the empty sockets, then swing back with spring-like inertia.
+        PartDefinition skullMane = head.addOrReplaceChild("skull_mane",
+                CubeListBuilder.create(), PartPose.ZERO);
+        for (int i = 0; i < 4; i++) {
+            float x = -1.55F + i * 1.03F;
+            float length = 6.8F + (i % 2) * 1.6F;
+            skullMane.addOrReplaceChild("skull_lock_" + i,
+                    CubeListBuilder.create().texOffs(84, 36)
+                            .addBox(-0.34F, 0.0F, -0.24F, 0.68F, length, 0.48F,
+                                    new CubeDeformation(0.08F)),
+                    PartPose.offset(x, -4.25F, -5.3F));
+        }
+
         // Two separate nasal openings.
         head.addOrReplaceChild("left_nostril", CubeListBuilder.create().texOffs(0, 48)
                 .addBox(-0.30F, -0.22F, -0.12F, 0.60F, 0.44F, 0.30F),
@@ -390,6 +411,24 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float strongGustDirection = smoothNoise(ageInTicks * 0.00115F, 13.7F,
                 seed ^ 0x6A09E667);
         float strongGustRainBoost = entity.level().isRaining() ? 1.18F : 1.0F;
+        float skullGustNoise = smoothNoise(ageInTicks * 0.0017F, 21.3F,
+                seed ^ 0x510E527F);
+        float skullGust = smoothstep((skullGustNoise - 0.57F) / 0.38F)
+                * strongGustRainBoost;
+        float skullGustDirection = smoothNoise(ageInTicks * 0.0011F, 29.1F,
+                seed ^ 0x1F83D9AB);
+
+        // The forelock uses the same weighted spring response as the neck mane.
+        // Alternating strands cross in front of the brow instead of moving as a sheet.
+        for (int i = 0; i < skullManeLocks.length; i++) {
+            float strandSign = (i % 2 == 0) ? -1.0F : 1.0F;
+            float lengthFactor = 1.0F + (i % 2) * 0.22F;
+            ModelPart strand = skullManeLocks[i];
+            strand.zRot = strandSign * skullGust * (0.38F + i * 0.055F)
+                    + (float)Math.sin(ageInTicks * 0.075F + i * 1.4F) * 0.025F;
+            strand.xRot = -0.08F + skullGust * (0.42F + lengthFactor * 0.16F);
+            strand.yRot = skullGustDirection * skullGust * (0.30F + i * 0.08F);
+        }
 
         for (int station = 0; station < MANE_STATIONS; station++) {
             float wave = (float)Math.sin(ageInTicks * (0.105F + movement * 0.055F)
