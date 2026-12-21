@@ -137,6 +137,16 @@ public class LongHorseEntity extends PathfinderMob {
         }
     }
 
+    /**
+     * Stable per-entity seed. The UUID is unique for each summon and synchronized
+     * to the client, so the same randomized animation is computed on both sides.
+     */
+    public int getAnimationSeed() {
+        java.util.UUID uuid = getUUID();
+        long mixed = uuid.getMostSignificantBits() ^ (uuid.getLeastSignificantBits() >>> 32);
+        return (int)(mixed ^ (mixed >>> 32));
+    }
+
     public int getPetTicks() { return entityData.get(PET_TICKS); }
 
     public void pet(Player player) {
