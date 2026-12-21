@@ -28,11 +28,12 @@ public final class ClientEvents {
 
     public static class LongHorseRenderer extends MobRenderer<LongHorseEntity, LongHorseModel> {
         public LongHorseRenderer(EntityRendererProvider.Context context) {
-            super(context, new LongHorseModel(context.bakeLayer(LongHorseModel.LAYER)), 0.12F);
+            super(context, new LongHorseModel(context.bakeLayer(LongHorseModel.LAYER)), 0.0F);
         }
         @Override public ResourceLocation getTextureLocation(LongHorseEntity entity) { return TEXTURE; }
-        @Override protected void scale(LongHorseEntity entity, com.mojang.blaze3d.vertex.PoseStack poseStack, float partialTickTime) {
-            poseStack.scale(1.08F, 1.08F, 1.08F);
+        @Override protected void scale(LongHorseEntity entity,
+                com.mojang.blaze3d.vertex.PoseStack poseStack, float partialTickTime) {
+            poseStack.scale(1.0F, 1.0F, 1.0F);
         }
     }
 }

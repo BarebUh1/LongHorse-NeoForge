@@ -13,10 +13,10 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 
 public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Boolean> FOLLOWING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
@@ -24,7 +24,10 @@ public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Boolean> GUARDING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> PET_TICKS = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
 
-    public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) { super(type, level); }
+    public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
+        super(type, level);
+        setNoGravity(true);
+    }
 
     public static AttributeSupplier.Builder createAttributes() {
         return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH, 70.0D)
@@ -43,16 +46,20 @@ public class LongHorseEntity extends PathfinderMob {
 
     @Override protected void registerGoals() {
         this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.25D, true));
-        this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.75D));
         this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 16.0F));
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
     }
 
     @Override public void tick() {
         super.tick();
+        setNoGravity(true);
         if (level().isClientSide) return;
 
         if (getPetTicks() > 0) entityData.set(PET_TICKS, getPetTicks() - 1);
+
+        // A small vertical drift makes the mob hover even when idle.
+        double phase = (tickCount + getId() * 11.0D) * 0.065D;
+        setDeltaMovement(getDeltaMovement().x, Math.sin(phase) * 0.018D, getDeltaMovement().z);
 
         Player owner = level().getNearestPlayer(this, 32.0D);
         if (isGuarding() && owner != null) {
@@ -73,9 +80,17 @@ public class LongHorseEntity extends PathfinderMob {
         }
     }
 
+    @Override public AABB getBoundingBoxForCulling() {
+        // Long neck extends well beyond the small physical collision box.
+        return super.getBoundingBoxForCulling().inflate(14.0D, 18.0D, 14.0D);
+    }
+
     @Override public InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (hand == InteractionHand.MAIN_HAND) {
-            if (level().isClientSide) net.minecraft.client.Minecraft.getInstance().setScreen(new ru.longhorse.mod.client.LongHorseScreen(getId()));
+            if (level().isClientSide) {
+                net.minecraft.client.Minecraft.getInstance().setScreen(
+                        new ru.longhorse.mod.client.LongHorseScreen(getId()));
+            }
             return InteractionResult.SUCCESS;
         }
         return InteractionResult.PASS;
@@ -84,18 +99,32 @@ public class LongHorseEntity extends PathfinderMob {
     public boolean isFollowing() { return entityData.get(FOLLOWING); }
     public boolean isStaying() { return entityData.get(STAYING); }
     public boolean isGuarding() { return entityData.get(GUARDING); }
-    public void setFollowing(boolean value) { entityData.set(FOLLOWING, value); if (value) entityData.set(STAYING, false); }
-    public void setStaying(boolean value) { entityData.set(STAYING, value); if (value) { entityData.set(FOLLOWING, false); getNavigation().stop(); } }
+    public void setFollowing(boolean value) {
+        entityData.set(FOLLOWING, value);
+        if (value) entityData.set(STAYING, false);
+    }
+    public void setStaying(boolean value) {
+        entityData.set(STAYING, value);
+        if (value) {
+            entityData.set(FOLLOWING, false);
+            getNavigation().stop();
+        }
+    }
     public void setGuarding(boolean value) {
         entityData.set(GUARDING, value);
-        if (value) { setFollowing(true); setStaying(false); }
-        else if (getTarget() instanceof Monster) setTarget(null);
+        if (value) {
+            setFollowing(true);
+            setStaying(false);
+        } else if (getTarget() instanceof Monster) {
+            setTarget(null);
+        }
     }
     public int getPetTicks() { return entityData.get(PET_TICKS); }
 
     public void pet(Player player) {
         entityData.set(PET_TICKS, 32);
         playSound(SoundEvents.HORSE_AMBIENT, 1.0F, 1.2F);
-        player.displayClientMessage(net.minecraft.network.chat.Component.literal("Длинная лошадь довольно наклоняет голову."), true);
+        player.displayClientMessage(
+                net.minecraft.network.chat.Component.literal("Длинная лошадь довольно наклоняет череп."), true);
     }
 }
