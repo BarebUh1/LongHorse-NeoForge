@@ -14,6 +14,7 @@ import ru.longhorse.mod.LongHorseEntity;
  */
 public final class LongHorseChaseSound extends AbstractTickableSoundInstance {
     private final int horseId;
+    private boolean fadingOut;
 
     public LongHorseChaseSound(int horseId) {
         super(SoundEvents.AMBIENT_CAVE.value(), SoundSource.AMBIENT, RandomSource.create());
@@ -34,15 +35,22 @@ public final class LongHorseChaseSound extends AbstractTickableSoundInstance {
             return;
         }
 
+        if (fadingOut) {
+            this.volume *= 0.92F;
+            if (this.volume < 0.008F) stop();
+            return;
+        }
+
         if (!(minecraft.level.getEntity(horseId) instanceof LongHorseEntity horse)
                 || !horse.isAlive() || !horse.isThreateningPlayer(player)) {
-            stop();
+            fadingOut = true;
             return;
         }
 
         float distance = (float)Math.sqrt(horse.distanceToSqr(player));
         float closeness = 1.0F - Mth.clamp(distance / 64.0F, 0.0F, 1.0F);
-        this.volume = 0.18F + closeness * 0.52F;
+        float targetVolume = 0.18F + closeness * 0.52F;
+        this.volume = Mth.lerp(0.06F, this.volume, targetVolume);
         this.pitch = 0.62F + closeness * 0.10F;
         this.x = player.getX();
         this.y = player.getY();
