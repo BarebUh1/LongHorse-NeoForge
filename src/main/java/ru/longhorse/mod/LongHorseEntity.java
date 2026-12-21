@@ -89,8 +89,8 @@ public class LongHorseEntity extends PathfinderMob {
 
     @Override
     public AABB getBoundingBoxForCulling() {
-        // The 600-piece tail is longer than typical player render distance.
-        return super.getBoundingBoxForCulling().inflate(500.0D, 500.0D, 500.0D);
+        // The 840-piece skyward tail is longer than typical player render distance.
+        return super.getBoundingBoxForCulling().inflate(800.0D, 800.0D, 800.0D);
     }
 
     @Override

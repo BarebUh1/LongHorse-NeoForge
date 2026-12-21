@@ -20,11 +20,11 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(
             ResourceLocation.fromNamespaceAndPath("longhorse", "long_horse"), "main");
 
-    private static final int SEGMENTS = 600;
+    private static final int SEGMENTS = 840;
     private static final float SEGMENT_SPACING = 12.5F;
-    // The full 600-joint chain follows one continuous climbing arc.
+    // The full 840-joint chain follows a long climbing path with rounded right-angle turns.
     private static final int MANE_START = 8;
-    private static final int MANE_STEP = 10;
+    private static final int MANE_STEP = 14;
     private static final int MANE_COUNT = 59;
     private static final int STRANDS_PER_TUFT = 24;
     private static final float[] TAPER = {
@@ -70,15 +70,18 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     }
 
     /**
-     * Target tangent of the neck centreline. It starts almost vertical,
-     * gradually leans away from the player, then becomes a high skyward arc.
-     * Low-amplitude travelling waves animate the curvature without sharp joints.
+     * A rising rectangular path with rounded quarter-turns:
+     * vertical -> right -> vertical -> left -> vertical into the sky.
+     * The smoothstep windows make each direction change a softened 90-degree bend.
      */
-    private static float targetBend(float progress, float time) {
-        float rise = smoothstep(progress / 0.46F);
-        float slowWave = (float)Math.sin(time * 0.34F - progress * 4.2F) * 0.065F;
-        float fineWave = (float)Math.sin(time * 0.19F + progress * 7.0F) * 0.022F;
-        return 1.08F * rise + slowWave * (0.25F + 0.75F * rise) + fineWave;
+    private static float rightAnglePath(float progress) {
+        float turnRight = smoothstep((progress - 0.11F) / 0.035F);
+        float turnBackUp = smoothstep((progress - 0.20F) / 0.035F);
+        float turnLeft = smoothstep((progress - 0.43F) / 0.035F);
+        float turnBackUpAgain = smoothstep((progress - 0.52F) / 0.035F);
+
+        return (float)(Math.PI / 2.0D)
+                * (turnRight - turnBackUp - turnLeft + turnBackUpAgain);
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -182,7 +185,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             PartDefinition segment = parent.addOrReplaceChild(
                     String.format("neck_%03d", i), section, pivot);
 
-            // Sparse tufts of four separately modelled black strands.
+            // Large black mane clumps are anchored to the dorsal surface of the neck.
             if (i >= MANE_START && i < SEGMENTS - 10
                     && (i - MANE_START) % MANE_STEP == 0) {
                 int strand = (i - MANE_START) / MANE_STEP;
@@ -191,7 +194,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 PartDefinition tuft = segment.addOrReplaceChild(
                         String.format("mane_tuft_%03d", i),
                         CubeListBuilder.create(),
-                        PartPose.offset(width * 0.42F, -2.0F, zOffset));
+                        PartPose.offset(0.0F, -8.45F, zOffset));
 
                 for (int k = 0; k < STRANDS_PER_TUFT; k++) {
                     // Six locks across and four rows deep create a rounded, full clump.
@@ -248,9 +251,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         head.zRot = (float)Math.sin(time * 0.25F) * 0.025F;
         jaw.xRot = 0.012F + (float)Math.sin(time * 0.78F) * 0.016F + pet * 0.065F;
 
-        // Assign target tangent angles, then store only the difference to the
-        // previous joint. This makes the whole chain a continuous curve rather
-        // than a succession of visible hinges or rectangular turns.
+        // Compute cumulative target angles for a tall zig-zag into the sky.
+        // Changes are quarter-turns, but spread over several joints so the
+        // corners are rounded and the neck remains one continuous structure.
         float previousZ = rootPart.zRot + head.zRot;
         float previousX = head.xRot;
         float previousY = head.yRot;
@@ -260,12 +263,24 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         for (int i = 0; i < neck.length; i++) {
             float progress = i / (float)(SEGMENTS - 1);
 
-            float targetZ = targetBend(progress, time)
-                    + (float)Math.sin(time * 0.48F - progress * 5.0F) * 0.028F
-                    + movement * (float)Math.sin(time * 0.85F - progress * 8.0F) * 0.018F;
-            float targetX = (float)Math.sin(time * 0.26F - progress * 5.8F) * 0.055F;
-            float targetY = (float)Math.sin(time * 0.21F + progress * 4.7F) * 0.040F;
+            // A small starting offset blends the dorsal neck into the occiput.
+            // It fades out over the first 4.5% of the chain.
+            float headBlend = 0.20F * (1.0F - smoothstep(progress / 0.045F));
+            float waveMask = smoothstep(progress / 0.055F);
 
+            float travellingWave = waveMask * (
+                    (float)Math.sin(time * 0.42F - progress * 6.2F) * 0.020F
+                    + (float)Math.sin(time * 0.23F + progress * 9.0F) * 0.009F);
+            float movementWave = waveMask * movement
+                    * (float)Math.sin(time * 0.76F - progress * 10.0F) * 0.012F;
+
+            float targetZ = rightAnglePath(progress) + headBlend
+                    + travellingWave + movementWave;
+            float targetX = waveMask * (float)Math.sin(time * 0.25F - progress * 5.2F) * 0.038F;
+            float targetY = waveMask * (float)Math.sin(time * 0.20F + progress * 4.3F) * 0.030F;
+
+            // Store local joint deltas, not absolute angles: this prevents
+            // each segment from stacking a full 90 degrees on top of its parent.
             neck[i].zRot = targetZ - previousZ;
             neck[i].xRot = targetX - previousX;
             neck[i].yRot = targetY - previousY;
@@ -275,30 +290,28 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             previousY = targetY;
             accumulatedZ = targetZ;
 
-            // Fade the last ~80 blocks into a point. This lets the neck
-            // visually disappear into the sky instead of showing a blunt end.
-            float fade = smoothstep((progress - 0.82F) / 0.18F);
+            // Fade the last 22% (over 140 blocks) into the sky, so no blunt
+            // endpoint is visible even at unusually high player render distances.
+            float fade = smoothstep((progress - 0.78F) / 0.22F);
             float taper = 1.0F - fade;
             neck[i].xScale = taper;
             neck[i].zScale = taper;
 
             if (maneIndex < maneTufts.length && maneOwners[maneIndex] == i) {
-                // Tufts are anchored to the outer dorsal side of the curved neck.
-                // Counter-rotation keeps the strands hanging down as the neck bends.
+                // Keep the mane attached to the top of the moving neck while
+                // counter-rotating it so the hair hangs towards the ground.
                 maneTufts[maneIndex].zRot = -accumulatedZ
-                        + (float)Math.sin(time * 0.62F - maneIndex * 0.24F) * 0.045F;
-                maneTufts[maneIndex].xRot = (float)Math.sin(time * 0.47F - maneIndex * 0.20F) * 0.035F;
-                maneTufts[maneIndex].yRot = (float)Math.sin(time * 0.39F + maneIndex * 0.44F) * 0.030F;
+                        + (float)Math.sin(time * 0.58F - maneIndex * 0.20F) * 0.040F;
+                maneTufts[maneIndex].xRot = (float)Math.sin(time * 0.43F - maneIndex * 0.18F) * 0.032F;
+                maneTufts[maneIndex].yRot = (float)Math.sin(time * 0.36F + maneIndex * 0.39F) * 0.028F;
 
                 for (int k = 0; k < STRANDS_PER_TUFT; k++) {
-                    // Individual locks lag behind the tuft base, giving a loose,
-                    // wind-blown fall instead of a rigid brush-like bundle.
-                    float strandPhase = time * 0.58F - maneIndex * 0.22F + k * 0.27F;
-                    maneStrands[maneIndex][k].zRot = (float)Math.sin(strandPhase) * 0.060F;
+                    float strandPhase = time * 0.55F - maneIndex * 0.18F + k * 0.23F;
+                    maneStrands[maneIndex][k].zRot = (float)Math.sin(strandPhase) * 0.055F;
                     maneStrands[maneIndex][k].xRot =
-                            (float)Math.sin(strandPhase * 0.74F + 0.6F) * 0.050F;
+                            (float)Math.sin(strandPhase * 0.72F + 0.5F) * 0.045F;
                     maneStrands[maneIndex][k].yRot =
-                            (float)Math.cos(strandPhase * 0.59F) * 0.040F;
+                            (float)Math.cos(strandPhase * 0.57F) * 0.035F;
                 }
                 maneIndex++;
             }
