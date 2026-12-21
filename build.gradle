@@ -1,3 +1,9 @@
+import java.awt.Color
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
+import java.util.Random
+
 plugins {
     id 'java-library'
     id 'net.neoforged.moddev' version '2.0.150'
@@ -36,6 +42,92 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
     into 'build/generated/sources/modMetadata'
 }
 sourceSets.main.resources.srcDir generateModMetadata
+
+// Build the 1024x1024 UV atlas from a small, hand-painted procedural map.
+// This keeps the PNG reproducible and avoids storing a fragile binary blob.
+def generatedLongHorseResources = layout.buildDirectory.dir('generated/longHorseResources')
+def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
+    def textureFile = generatedLongHorseResources.map {
+        it.file('assets/longhorse/textures/entity/long_horse.png')
+    }
+    outputs.file(textureFile)
+
+    doLast {
+        def atlas = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB)
+        def clamp = { int value -> Math.max(0, Math.min(255, value)) }
+
+        def paintTile = { int u, int v, int w, int h, String kind, int seed ->
+            def random = new Random(seed)
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    int noise = random.nextInt(19) - 9
+                    int red, green, blue
+                    if (kind == 'dark') {
+                        int wave = (int)(Math.sin(x * 1.35D + Math.sin(y * 0.7D) * 1.5D) * 6.0D)
+                        int ridge = (x % 8 == 0) ? 8 : 0
+                        int rust = random.nextDouble() < 0.08D ? 12 : 0
+                        red = 20 + wave + noise + ridge + rust
+                        green = 15 + wave + (int)(noise * 0.8D) + (int)(ridge * 0.65D) + (int)(rust * 0.45D)
+                        blue = 13 + (int)(wave * 0.6D) + (int)(noise * 0.6D) + (int)(ridge * 0.4D)
+                    } else if (kind == 'bone') {
+                        int stain = random.nextDouble() < 0.12D ? -22 : 0
+                        int vein = (x % 9 == 0 || random.nextDouble() < 0.05D) ? -8 : 0
+                        red = 204 + noise + stain
+                        green = 187 + noise + stain + vein
+                        blue = 155 + noise + stain + vein
+                    } else if (kind == 'tooth') {
+                        int ivory = (int)(Math.sin((y / (double)Math.max(1, h)) * Math.PI) * 10.0D) + noise / 2
+                        red = 226 + ivory
+                        green = 211 + ivory
+                        blue = 175 + ivory
+                    } else {
+                        int glow = Math.max(0, 10 - Math.abs(x - w / 2) - Math.abs(y - h / 2))
+                        red = 4 + glow
+                        green = 3 + glow / 2
+                        blue = 3 + glow / 3
+                    }
+                    atlas.setRGB(u + x, v + y,
+                            new Color(clamp(red), clamp(green), clamp(blue), 255).getRGB())
+                }
+            }
+
+            // Fine cracks and short striations in the shadow hide.
+            if (kind == 'dark') {
+                for (int i = 0; i < 22; i++) {
+                    int x = u + random.nextInt(w)
+                    int y = v + random.nextInt(h)
+                    int length = 1 + random.nextInt(4)
+                    for (int j = 0; j < length && y + j < v + h; j++) {
+                        atlas.setRGB(x, y + j, new Color(82, 52, 36, 255).getRGB())
+                    }
+                }
+            }
+        }
+
+        paintTile(0, 0, 28, 16, 'dark', 77)
+        paintTile(32, 0, 28, 16, 'bone', 78)
+        paintTile(0, 18, 32, 15, 'bone', 79)
+        paintTile(34, 18, 32, 15, 'bone', 80)
+        paintTile(68, 18, 28, 11, 'bone', 81)
+        paintTile(0, 36, 12, 7, 'socket', 82)
+        paintTile(14, 36, 4, 3, 'tooth', 83)
+        paintTile(20, 36, 18, 10, 'bone', 84)
+        paintTile(40, 36, 20, 10, 'bone', 85)
+        paintTile(0, 48, 12, 6, 'socket', 86)
+
+        def output = textureFile.get().asFile
+        output.parentFile.mkdirs()
+        def highRes = new BufferedImage(1024, 1024, BufferedImage.TYPE_INT_ARGB)
+        def graphics = highRes.createGraphics()
+        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR)
+        graphics.drawImage(atlas, 0, 0, 1024, 1024, null)
+        graphics.dispose()
+        ImageIO.write(highRes, 'png', output)
+    }
+}
+sourceSets.main.resources.srcDir generatedLongHorseResources
+tasks.named('processResources') { dependsOn generateLongHorseTexture }
 
 repositories { mavenCentral() }
 
