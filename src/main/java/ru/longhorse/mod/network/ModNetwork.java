@@ -18,7 +18,7 @@ public final class ModNetwork {
 
     private static void handle(HorseActionPayload payload, IPayloadContext context) {
         if (!(context.player() instanceof ServerPlayer player)) return;
-        if (payload.action() < 0 || payload.action() > 5) return;
+        if (payload.action() < 0 || payload.action() > 6) return;
         var entity = player.serverLevel().getEntity(payload.entityId());
         if (!(entity instanceof LongHorseEntity horse) || !horse.isAlive() || player.distanceToSqr(horse) > 100.0D) return;
         switch (payload.action()) {
@@ -39,6 +39,13 @@ public final class ModNetwork {
                 player.displayClientMessage(net.minecraft.network.chat.Component.literal(enabled
                         ? "Длинная лошадь будет защищать тебя от враждебных мобов."
                         : "Режим защиты выключен."), true);
+            }
+            case 6 -> {
+                boolean enabled = !horse.isFlying();
+                horse.setFlying(enabled);
+                player.displayClientMessage(net.minecraft.network.chat.Component.literal(enabled
+                        ? "Длинная лошадь взлетела и будет держаться рядом с тобой."
+                        : "Длинная лошадь приземлилась и продолжит обычное следование."), true);
             }
         }
     }
