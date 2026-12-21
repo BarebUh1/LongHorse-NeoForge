@@ -17,6 +17,7 @@ import ru.longhorse.mod.LongHorseMod;
 @EventBusSubscriber(modid = LongHorseMod.MOD_ID, value = Dist.CLIENT)
 public final class LongHorseThreatOverlay {
     private static float overlayStrength;
+    private static LongHorseChaseSound chaseSound;
 
     private LongHorseThreatOverlay() {}
 
@@ -26,17 +27,27 @@ public final class LongHorseThreatOverlay {
         Player player = minecraft.player;
         if (player == null || minecraft.level == null) {
             overlayStrength = 0.0F;
+            stopChaseSound();
             return;
         }
 
         float targetStrength = 0.0F;
+        LongHorseEntity nearestThreat = null;
+        double nearestDistance = Double.MAX_VALUE;
         for (LongHorseEntity horse : minecraft.level.getEntitiesOfClass(
                 LongHorseEntity.class, player.getBoundingBox().inflate(64.0D))) {
             if (!horse.isAlive() || !horse.isThreateningPlayer(player)) continue;
-            float distance = (float)Math.sqrt(horse.distanceToSqr(player));
+            double distanceSquared = horse.distanceToSqr(player);
+            float distance = (float)Math.sqrt(distanceSquared);
+            if (distanceSquared < nearestDistance) {
+                nearestDistance = distanceSquared;
+                nearestThreat = horse;
+            }
             float proximity = 1.0F - Mth.clamp(distance / 48.0F, 0.0F, 1.0F);
             targetStrength = Math.max(targetStrength, 0.16F + proximity * 0.58F);
         }
+
+        updateChaseSound(minecraft, nearestThreat);
 
         // Smooth both the appearance and disappearance of the effect.
         overlayStrength = Mth.lerp(0.075F, overlayStrength, targetStrength);
@@ -65,6 +76,25 @@ public final class LongHorseThreatOverlay {
         int centerTint = Mth.clamp((int)(overlayStrength * 22.0F), 0, 22);
         if (centerTint > 0) {
             graphics.fill(0, 0, width, height, (centerTint << 24) | 0x180000);
+        }
+    }
+
+    private static void updateChaseSound(Minecraft minecraft, LongHorseEntity threat) {
+        if (threat == null) {
+            stopChaseSound();
+            return;
+        }
+        if (chaseSound == null || chaseSound.getHorseId() != threat.getId()) {
+            stopChaseSound();
+            chaseSound = new LongHorseChaseSound(threat.getId());
+            minecraft.getSoundManager().play(chaseSound);
+        }
+    }
+
+    private static void stopChaseSound() {
+        if (chaseSound != null) {
+            chaseSound.stop();
+            chaseSound = null;
         }
     }
 }
