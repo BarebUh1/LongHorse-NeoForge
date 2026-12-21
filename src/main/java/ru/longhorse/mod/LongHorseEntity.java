@@ -70,7 +70,8 @@ public class LongHorseEntity extends PathfinderMob {
         setNoGravity(true);
         if (level().isClientSide) {
             if (isFlying() && tickCount % 2 == 0) {
-                double speed = getDeltaMovement().length();
+                double speed = Math.sqrt((getX() - xo) * (getX() - xo)
+                        + (getZ() - zo) * (getZ() - zo));
                 if (speed > 0.10D) {
                     for (int i = 0; i < 3; i++) {
                         double side = (random.nextDouble() - 0.5D) * 1.8D;
@@ -78,16 +79,16 @@ public class LongHorseEntity extends PathfinderMob {
                         double back = (random.nextDouble() - 0.5D) * 1.8D;
                         level().addParticle(ParticleTypes.CLOUD,
                                 getX() + side, getY() + height, getZ() + back,
-                                -getDeltaMovement().x * 0.18D, 0.015D,
-                                -getDeltaMovement().z * 0.18D);
+                                -(getX() - xo) * 0.18D, 0.015D,
+                                -(getZ() - zo) * 0.18D);
                     }
                     if (random.nextFloat() < 0.45F) {
                         level().addParticle(ParticleTypes.END_ROD,
                                 getX() + (random.nextDouble() - 0.5D) * 1.3D,
                                 getY() + (random.nextDouble() - 0.5D) * 1.3D,
                                 getZ() + (random.nextDouble() - 0.5D) * 1.3D,
-                                -getDeltaMovement().x * 0.12D, 0.01D,
-                                -getDeltaMovement().z * 0.12D);
+                                -(getX() - xo) * 0.12D, 0.01D,
+                                -(getZ() - zo) * 0.12D);
                     }
                 }
             }
