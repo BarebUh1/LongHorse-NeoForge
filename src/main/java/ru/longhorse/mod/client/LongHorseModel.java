@@ -332,7 +332,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 ? (float)Math.sin((32 - entity.getPetTicks()) / 32.0F * Math.PI) : 0.0F;
         float movement = entity.isFlying() ? 0.85F : (float)Math.min(1.0D,
                 entity.getDeltaMovement().horizontalDistance() * 2.0D);
-        float flight = entity.isFlying() ? 1.0F : 0.0F;
+        float flight = entity.getFlightBlend();
+        float flightTransition = (float)Math.sin(flight * Math.PI);
         // Slow, weighty breathing; walking slightly raises the breathing rate.
         float breathRate = 0.075F + movement * 0.035F;
         float breathPhase = ageInTicks * breathRate;
@@ -361,7 +362,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
         // The skull freely looks around on its own pivot.
         head.y = 10.0F + (float)Math.sin(time * 0.72F + personality) * 0.65F
-                + breathPulse * 0.20F - deepExhale * 0.42F;
+                + breathPulse * 0.20F - deepExhale * 0.42F
+                - flightTransition * 0.75F;
         head.x = (float)Math.sin(time * 0.17F + personality * 2.0F) * 0.30F;
         head.z = (float)Math.cos(time * 0.14F + personality * 3.0F) * 0.28F;
         head.yRot = netHeadYaw * ((float)Math.PI / 180.0F) * 0.82F
@@ -378,7 +380,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         // This keeps the neck attached visually while the skull can turn freely.
         neckRoot.setPos(head.x, head.y, head.z + 4.55F);
         neckRoot.xRot = (float)Math.sin(time * 0.26F + personality * 4.0F) * 0.035F
-                + deepExhale * 0.055F - flight * 0.18F;
+                + deepExhale * 0.055F - flight * 0.18F
+                - flightTransition * 0.12F;
         neckRoot.yRot = (float)Math.sin(time * 0.21F + personality * 2.0F) * 0.028F;
         neckRoot.zRot = (float)Math.sin(time * 0.19F + personality * 3.0F) * 0.025F
                 + breath * 0.008F;
@@ -509,7 +512,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             float walkWave = movement
                     * (float)Math.sin(limbSwing * 0.55F - progress * 8.0F) * 0.055F;
             float flightWave = flight * (0.10F + 0.08F
-                    * (float)Math.sin(time * 1.7F - progress * 5.0F));
+                    * (float)Math.sin(time * 1.7F - progress * 5.0F))
+                    + flightTransition * (float)Math.sin(time * 2.2F - progress * 7.0F) * 0.12F;
             // A soft travelling expansion runs from the skull down the upper neck.
             // It is stronger near the head and fades naturally along the long spine.
             float breathingMask = (1.0F - smoothstep((progress - 0.02F) / 0.42F));
@@ -524,7 +528,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     + waveMask * (smoothNoise(progress * spatialScale * 0.9F,
                     ageInTicks / (timeScale * 0.78F), seed ^ 0x13579BDF) * 0.15F
                     + (float)Math.sin(time * 0.25F - progress * 5.2F) * 0.035F
-                    + walkWave * 0.55F - flight * 0.13F);
+                    + walkWave * 0.55F - flight * 0.13F
+                    + flightTransition * (float)Math.sin(time * 1.8F - progress * 4.0F) * 0.10F);
             float targetY = randomNeckAngle(progress, seed, 1)
                     + waveMask * smoothNoise(progress * spatialScale * 1.1F,
                     ageInTicks / (timeScale * 0.69F), seed ^ 0x2468ACE0) * 0.12F;
