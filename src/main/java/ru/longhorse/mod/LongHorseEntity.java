@@ -61,9 +61,8 @@ public class LongHorseEntity extends PathfinderMob {
         if (level().isClientSide) return;
 
         if (getPetTicks() > 0) entityData.set(PET_TICKS, getPetTicks() - 1);
-
-        // The entity remains a ground-level navigation anchor; only its
-        // rendered skeleton floats. Prevent vertical drift from AI physics.
+        // Keep the ground-level navigation anchor stable. The visible skull
+        // and 10x tail float independently in the renderer's model pose.
         if (getDeltaMovement().y != 0.0D) {
             setDeltaMovement(getDeltaMovement().x, 0.0D, getDeltaMovement().z);
         }
@@ -90,7 +89,8 @@ public class LongHorseEntity extends PathfinderMob {
 
     @Override
     public AABB getBoundingBoxForCulling() {
-        return super.getBoundingBoxForCulling().inflate(7.0D, 14.0D, 7.0D);
+        // The 280-piece rectangular tail can extend over 60 blocks from the skull.
+        return super.getBoundingBoxForCulling().inflate(72.0D, 72.0D, 72.0D);
     }
 
     @Override
