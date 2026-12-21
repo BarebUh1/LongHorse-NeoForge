@@ -19,12 +19,12 @@ public class LongHorseScreen extends Screen {
         left = (width - 220) / 2;
         top = (height - 218) / 2;
         addRenderableWidget(Button.builder(Component.literal("Погладить"), b -> act(0)).bounds(left + 10, top + 36, 200, 20).build());
-        String followLabel = horse != null && horse.isFollowing() ? "Прекратить следование" : "Следовать за мной";
         addRenderableWidget(Button.builder(Component.literal(followLabel), b -> act(1)).bounds(left + 10, top + 60, 200, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Стоять на месте"), b -> act(2)).bounds(left + 10, top + 84, 200, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Телепортировать ко мне"), b -> act(3)).bounds(left + 10, top + 108, 200, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Информация"), b -> act(4)).bounds(left + 10, top + 132, 200, 20).build());
         LongHorseEntity horse = Minecraft.getInstance().level != null && Minecraft.getInstance().level.getEntity(entityId) instanceof LongHorseEntity h ? h : null;
+        String followLabel = horse != null && horse.isFollowing() ? "Прекратить следование" : "Следовать за мной";
         String guardLabel = horse != null && horse.isGuarding() ? "Защита: ВКЛ" : "Защищать меня";
         addRenderableWidget(Button.builder(Component.literal(guardLabel), b -> act(5)).bounds(left + 10, top + 156, 200, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Закрыть"), b -> onClose()).bounds(left + 10, top + 184, 200, 20).build());
