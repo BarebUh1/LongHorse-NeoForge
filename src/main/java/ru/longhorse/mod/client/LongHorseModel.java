@@ -207,7 +207,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                                     new CubeDeformation(0.025F));
                     tuft.addOrReplaceChild(String.format("hair_%02d", k), hair,
                             PartPose.offset(strandX, 0.0F, strandZ));
-
+                }
             }
 
             parent = segment;
