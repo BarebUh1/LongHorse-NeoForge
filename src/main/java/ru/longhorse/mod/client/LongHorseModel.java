@@ -22,6 +22,10 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
     private static final int SEGMENTS = 840;
     private static final float SEGMENT_SPACING = 12.5F;
+    private static final int MANE_STATIONS = 42;
+    private static final int MANE_SIDES = 2;
+    private static final int MANE_LOCKS = 3;
+    private final ModelPart[][] maneLocks = new ModelPart[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
     // The full 840-joint chain follows a long climbing path with rounded right-angle turns.
     private static final float[] TAPER = {
             1.00F, 0.96F, 0.89F, 0.80F, 0.69F, 0.57F,
@@ -40,6 +44,16 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         neck[0] = neckRoot.getChild("neck_000");
         for (int i = 1; i < neck.length; i++) {
             neck[i] = neck[i - 1].getChild(String.format("neck_%03d", i));
+        }
+        for (int station = 0; station < MANE_STATIONS; station++) {
+            ModelPart anchor = neck[station * 20];
+            for (int side = 0; side < MANE_SIDES; side++) {
+                ModelPart root = anchor.getChild(String.format("mane_root_%02d_%d", station, side));
+                int group = station * MANE_SIDES + side;
+                for (int lock = 0; lock < MANE_LOCKS; lock++) {
+                    maneLocks[group][lock] = root.getChild("lock_" + lock);
+                }
+            }
         }
 
     }
@@ -252,6 +266,30 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             PartDefinition segment = parent.addOrReplaceChild(
                     String.format("neck_%03d", i), section, pivot);
 
+            // Long, dark locks hang from both sides of the neck. Each station
+            // follows its own neck joint, while the three locks fan out slightly.
+            if (i % 20 == 0) {
+                int station = i / 20;
+                for (int side = 0; side < MANE_SIDES; side++) {
+                    float sideSign = side == 0 ? -1.0F : 1.0F;
+                    PartDefinition maneRoot = segment.addOrReplaceChild(
+                            String.format("mane_root_%02d_%d", station, side),
+                            CubeListBuilder.create(),
+                            PartPose.offset(sideSign * (width * 0.43F), 3.6F, 0.0F));
+                    for (int lock = 0; lock < MANE_LOCKS; lock++) {
+                        float spread = (lock - 1) * 0.82F;
+                        float length = 9.0F + lock * 1.7F + ((station + lock) % 3) * 0.8F;
+                        float thickness = lock == 1 ? 0.78F : 0.58F;
+                        maneRoot.addOrReplaceChild("lock_" + lock,
+                                CubeListBuilder.create().texOffs(84, 36)
+                                        .addBox(-thickness / 2.0F, 0.0F, -0.22F,
+                                                thickness, length, 0.44F,
+                                                new CubeDeformation(0.06F)),
+                                PartPose.offset(spread, 0.0F, sideSign * (lock * 0.12F)));
+                    }
+                }
+            }
+
             parent = segment;
         }
 
@@ -315,6 +353,28 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         neckRoot.yRot = (float)Math.sin(time * 0.21F + personality * 2.0F) * 0.028F;
         neckRoot.zRot = (float)Math.sin(time * 0.19F + personality * 3.0F) * 0.025F
                 + breath * 0.008F;
+
+        // A delayed, gravity-led ripple travels through the hanging mane.
+        // Walking adds a small bounce; the tips lag behind their roots.
+        for (int station = 0; station < MANE_STATIONS; station++) {
+            float wave = (float)Math.sin(ageInTicks * (0.105F + movement * 0.055F)
+                    - station * 0.31F + personality * 5.0F);
+            float secondary = (float)Math.sin(ageInTicks * 0.17F - station * 0.19F);
+            for (int side = 0; side < MANE_SIDES; side++) {
+                int group = station * MANE_SIDES + side;
+                float sideSign = side == 0 ? -1.0F : 1.0F;
+                for (int lock = 0; lock < MANE_LOCKS; lock++) {
+                    float phase = lock * 0.72F + side * 0.45F;
+                    float tipLag = 1.0F + lock * 0.28F;
+                    ModelPart strand = maneLocks[group][lock];
+                    strand.xRot = 0.10F + wave * 0.075F * tipLag
+                            + movement * (float)Math.sin(limbSwing * 0.7F - station * 0.22F + phase) * 0.10F;
+                    strand.zRot = sideSign * (0.08F + secondary * 0.055F * tipLag)
+                            + (float)Math.sin(ageInTicks * 0.13F + phase + station * 0.12F) * 0.045F;
+                    strand.yRot = (float)Math.sin(ageInTicks * 0.09F - station * 0.16F + phase) * 0.035F;
+                }
+            }
+        }
 
         float previousX = 0.0F;
         float previousY = 0.0F;
