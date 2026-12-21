@@ -330,8 +330,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
         // In the anchor's world-aligned frame, the mob is the other endpoint.
         float endX = -anchorLocalX;
-        float endY = -anchorLocalY;
-        float endZ = -anchorLocalZ;
+        float endY = -anchorLocalY + 10.0F;
+        float endZ = -anchorLocalZ + 3.25F;
 
         float previousX = 0.0F;
         float previousY = 0.0F;
@@ -377,8 +377,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             neck[i].yScale = Math.max(0.55F, Math.min(1.85F, length / SEGMENT_SPACING));
 
             // Fade only at the remote sky endpoint, never at the head connection.
-            float progressFromMob = 1.0F - fromAnchor;
-            float fade = smoothstep((progressFromMob - 0.78F) / 0.22F);
+            float fade = smoothstep((fromAnchor - 0.78F) / 0.22F);
             float taper = 1.0F - fade;
             neck[i].xScale = taper;
             neck[i].zScale = taper;

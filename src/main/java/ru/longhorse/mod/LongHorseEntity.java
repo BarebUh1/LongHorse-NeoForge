@@ -26,9 +26,9 @@ public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Boolean> STAYING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> GUARDING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> PET_TICKS = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Double> TAIL_ANCHOR_X = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.DOUBLE);
-    private static final EntityDataAccessor<Double> TAIL_ANCHOR_Y = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.DOUBLE);
-    private static final EntityDataAccessor<Double> TAIL_ANCHOR_Z = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.DOUBLE);
+    private static final EntityDataAccessor<Float> TAIL_ANCHOR_X = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> TAIL_ANCHOR_Y = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> TAIL_ANCHOR_Z = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> TAIL_ANCHOR_SET = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
@@ -50,9 +50,9 @@ public class LongHorseEntity extends PathfinderMob {
         builder.define(STAYING, false);
         builder.define(GUARDING, false);
         builder.define(PET_TICKS, 0);
-        builder.define(TAIL_ANCHOR_X, 0.0D);
-        builder.define(TAIL_ANCHOR_Y, 0.0D);
-        builder.define(TAIL_ANCHOR_Z, 0.0D);
+        builder.define(TAIL_ANCHOR_X, 0.0F);
+        builder.define(TAIL_ANCHOR_Y, 0.0F);
+        builder.define(TAIL_ANCHOR_Z, 0.0F);
         builder.define(TAIL_ANCHOR_SET, false);
     }
 
@@ -73,9 +73,9 @@ public class LongHorseEntity extends PathfinderMob {
         // Pin the far end of the neck 620 blocks above the first spawn point.
         // The synced coordinates are immutable for this entity's lifetime.
         if (!entityData.get(TAIL_ANCHOR_SET)) {
-            entityData.set(TAIL_ANCHOR_X, getX());
-            entityData.set(TAIL_ANCHOR_Y, getY() + 620.0D);
-            entityData.set(TAIL_ANCHOR_Z, getZ());
+            entityData.set(TAIL_ANCHOR_X, (float)getX());
+            entityData.set(TAIL_ANCHOR_Y, (float)getY() + 620.0F);
+            entityData.set(TAIL_ANCHOR_Z, (float)getZ());
             entityData.set(TAIL_ANCHOR_SET, true);
         }
 
@@ -157,7 +157,7 @@ public class LongHorseEntity extends PathfinderMob {
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
+    public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         if (entityData.get(TAIL_ANCHOR_SET)) {
             tag.putDouble("LongHorseTailAnchorX", entityData.get(TAIL_ANCHOR_X));
@@ -168,12 +168,12 @@ public class LongHorseEntity extends PathfinderMob {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
+    public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         if (tag.getBoolean("LongHorseTailAnchorSet")) {
-            entityData.set(TAIL_ANCHOR_X, tag.getDouble("LongHorseTailAnchorX"));
-            entityData.set(TAIL_ANCHOR_Y, tag.getDouble("LongHorseTailAnchorY"));
-            entityData.set(TAIL_ANCHOR_Z, tag.getDouble("LongHorseTailAnchorZ"));
+            entityData.set(TAIL_ANCHOR_X, (float)tag.getDouble("LongHorseTailAnchorX"));
+            entityData.set(TAIL_ANCHOR_Y, (float)tag.getDouble("LongHorseTailAnchorY"));
+            entityData.set(TAIL_ANCHOR_Z, (float)tag.getDouble("LongHorseTailAnchorZ"));
             entityData.set(TAIL_ANCHOR_SET, true);
         }
     }
