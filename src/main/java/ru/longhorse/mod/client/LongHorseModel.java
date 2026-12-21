@@ -24,7 +24,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private static final float SEGMENT_SPACING = 12.5F;
     // Alternating right-angle runs form a tall, elongated rectangular path.
     // Four paired turns return the final segment to a vertical upward direction.
-    private static final int[] RUN_STARTS = {0, 120, 240, 360, 480};
+    private static final int[] RUN_STARTS = {0, 60, 120, 180, 240};
     private static final int MANE_START = 8;
     private static final int MANE_STEP = 10;
     private static final int MANE_COUNT = 59;
