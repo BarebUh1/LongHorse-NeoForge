@@ -10,6 +10,7 @@ public final class LongHorseMod {
     public static final String MOD_ID = "longhorse";
     public LongHorseMod(IEventBus modEventBus) {
         ModEntities.ENTITY_TYPES.register(modEventBus);
+        ModSounds.SOUND_EVENTS.register(modEventBus);
         modEventBus.addListener(this::registerAttributes);
         ModNetwork.register(modEventBus);
     }
