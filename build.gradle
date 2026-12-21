@@ -88,13 +88,17 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
                         double marble = Math.sin(x * 0.016D + y * 0.021D) * 5.5D
                                 + Math.cos(x * 0.010D - y * 0.014D) * 4.4D
                         double edge = Math.min(Math.min(nx, 1.0D - nx), Math.min(ny, 1.0D - ny))
-                        double patina = Math.min(14.0D, edge * 68.0D)
-                        double stain = random.nextDouble() < 0.024D ? -24.0D : 0.0D
+                        // Layered mineral patina: darker toward the perimeter, with soft
+                        // amber-brown deposits and subtle cool shadows in the bone grain.
+                        double patina = Math.min(19.0D, edge * 92.0D)
+                        double wash = Math.sin(nx * 11.0D + Math.sin(ny * 8.0D) * 2.2D)
+                                * Math.cos(ny * 9.0D - nx * 3.0D) * 5.5D
+                        double stain = random.nextDouble() < 0.032D ? -29.0D : 0.0D
                         double pore = random.nextDouble() < 0.035D ? -12.0D : 0.0D
-                        r = 211.0D + grain * 3.2D + cloud * 0.5D + marble + stain + pore - patina
-                        g = 192.0D + grain * 2.8D + cloud * 0.45D + marble * 0.78D
+                        r = 211.0D + grain * 3.2D + cloud * 0.5D + marble + wash + stain + pore - patina
+                        g = 192.0D + grain * 2.8D + cloud * 0.45D + marble * 0.78D + wash * 0.72D
                                 + stain * 0.9D + pore - patina
-                        b = 157.0D + grain * 2.1D + cloud * 0.38D + marble * 0.52D
+                        b = 157.0D + grain * 2.1D + cloud * 0.38D + marble * 0.52D + wash * 0.48D
                                 + stain * 0.78D + pore - patina * 0.8D
                     } else if (kind == 'mane') {
                         // Near-black hair with a restrained warm sheen along the strands.
@@ -147,6 +151,12 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
         paintTile(20, 48, 24, 12, 'bone', 413)
         paintTile(84, 36, 16, 14, 'mane', 414)
         paintTile(100, 36, 24, 14, 'bone', 415)
+        // The socket inset UVs are used directly by the skull model.
+        // Fill them with a deep, non-reflective umber-black instead of leaving
+        // transparent atlas pixels; a warm rim keeps the cavities readable.
+        paintTile(0, 100, 8, 8, 'socket', 418)
+        paintTile(8, 100, 8, 8, 'socket', 419)
+
         // Raised supraorbital crests: matching aged ivory with darker
         // mineral fissures, mapped to the new brow-ridge geometry.
         paintTile(72, 72, 20, 10, 'bone', 416)
@@ -165,6 +175,30 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
             graphics.setColor(new Color(58, 51, 47, 45 + detail.nextInt(85)))
             graphics.drawLine(x, y, x + (detail.nextInt(5) - 2) * scale,
                     Math.min(50 * scale - 1, y + length))
+        }
+
+        // Dark, irregular staining and hairline fractures around the orbital
+        // region and raised brow crests. The darkest marks sit near the cavity;
+        // thinner branches fade outward into the ivory.
+        for (int side = 0; side < 2; side++) {
+            int cx = (side == 0 ? 75 : 85) * scale
+            int cy = 76 * scale
+            for (int ring = 0; ring < 5; ring++) {
+                int radius = (2 + ring * 2) * scale
+                graphics.setColor(new Color(65, 43, 29, 22 + ring * 8))
+                graphics.setStroke(new BasicStroke((float)((1.0F + (4 - ring) * 0.38F) * scale),
+                        BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND))
+                graphics.drawOval(cx - radius, cy - radius / 2, radius * 2, radius)
+            }
+            for (int crack = 0; crack < 9; crack++) {
+                int x = cx + (detail.nextInt(13) - 6) * scale
+                int y = cy + (detail.nextInt(9) - 4) * scale
+                int reach = (3 + detail.nextInt(8)) * scale
+                graphics.setColor(new Color(67, 43, 28, 95 + detail.nextInt(65)))
+                graphics.setStroke(new BasicStroke((float)(0.65F * scale),
+                        BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND))
+                graphics.drawLine(x, y, x + (detail.nextInt(7) - 3) * scale, y + reach)
+            }
         }
 
         // Fine branching cracks and mineral speckles on old bone.
