@@ -186,11 +186,11 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
         // Two separate nasal openings.
         head.addOrReplaceChild("left_nostril", CubeListBuilder.create().texOffs(0, 48)
-                .addBox(-0.40F, -0.28F, -0.12F, 0.8F, 0.56F, 0.30F),
-                PartPose.offset(-1.05F, 0.18F, -21.8F));
+                .addBox(-0.30F, -0.22F, -0.12F, 0.60F, 0.44F, 0.30F),
+                PartPose.offset(-0.48F, 0.12F, -26.35F));
         head.addOrReplaceChild("right_nostril", CubeListBuilder.create().texOffs(0, 48)
-                .addBox(-0.40F, -0.28F, -0.12F, 0.8F, 0.56F, 0.30F),
-                PartPose.offset(1.05F, 0.18F, -21.8F));
+                .addBox(-0.30F, -0.22F, -0.12F, 0.60F, 0.44F, 0.30F),
+                PartPose.offset(0.48F, 0.12F, -26.35F));
 
         // A straight, even upper dental arcade. The lower jaw is absent;
         // the teeth remain visible along the underside of the elongated muzzle.
