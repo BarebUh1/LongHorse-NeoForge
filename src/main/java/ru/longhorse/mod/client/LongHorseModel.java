@@ -207,20 +207,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                                     new CubeDeformation(0.025F));
                     tuft.addOrReplaceChild(String.format("hair_%02d", k), hair,
                             PartPose.offset(strandX, 0.0F, strandZ));
-                } {-1.50F, -1.05F, -0.62F, -0.20F, 0.22F, 0.66F, 1.10F, 1.52F};
-                float[] strandZ = {-0.34F, 0.18F, -0.12F, 0.32F, -0.28F, 0.10F, -0.18F, 0.34F};
-                for (int k = 0; k < STRANDS_PER_TUFT; k++) {
-                    float widthHair = (k == 2 || k == 5) ? 0.34F : 0.48F + (k % 3) * 0.08F;
-                    float lengthHair = 15.0F + ((strand * 3 + k * 2) % 6) * 2.2F;
-                    CubeListBuilder hair = CubeListBuilder.create().texOffs(84, 36)
-                            .addBox(-widthHair / 2.0F, 0.0F, -0.14F,
-                                    widthHair, lengthHair - 2.5F, 0.28F,
-                                    new CubeDeformation(0.04F))
-                            .addBox(-widthHair * 0.28F, lengthHair - 2.6F, -0.10F,
-                                    widthHair * 0.56F, 3.2F, 0.20F);
-                    tuft.addOrReplaceChild(String.format("hair_%02d", k), hair,
-                            PartPose.offset(strandX[k], 0.0F, strandZ[k]));
-                }
+
             }
 
             parent = segment;
