@@ -38,7 +38,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         rootPart = root;
         head = root.getChild("head");
         jaw = head.getChild("lower_jaw");
-        neckRoot = head.getChild("neck_root");
+        neckRoot = root.getChild("neck_root");
         neck[0] = neckRoot.getChild("neck_000");
         for (int i = 1; i < neck.length; i++) {
             neck[i] = neck[i - 1].getChild(String.format("neck_%03d", i));
@@ -209,10 +209,10 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         }
         jaw.addOrReplaceChild("teeth", teeth, PartPose.ZERO);
 
-        // The entire articulated neck is parented to the back of the skull.
-        // It follows the head naturally but each segment can rotate relative to it.
-        PartDefinition neckRoot = head.addOrReplaceChild(
-                "neck_root", CubeListBuilder.create(), PartPose.offset(0.0F, 0.0F, 3.25F));
+        // Independent neck pivot: positioned behind the skull but parented to
+        // the body root, so head rotation never carries the long neck with it.
+        PartDefinition neckRoot = root.addOrReplaceChild(
+                "neck_root", CubeListBuilder.create(), PartPose.offset(0.0F, 10.0F, 4.55F));
         PartDefinition parent = neckRoot;
         for (int i = 0; i < SEGMENTS; i++) {
             float progress = i / (float)(SEGMENTS - 1);
@@ -255,20 +255,27 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float timeScale = 55.0F + random01(seed, 5, 9) * 95.0F;
         float motionSpeed = 0.70F + personality * 0.60F;
 
-        // The head moves independently relative to the body and can look at the player.
+        // Enlarge the skull uniformly while preserving its existing UV layout.
+        // Its pivot remains independent, so the neck will not inherit this scale.
+        head.xScale = 1.32F;
+        head.yScale = 1.32F;
+        head.zScale = 1.32F;
+
+        // The skull freely looks around on its own pivot.
         head.y = 10.0F + (float)Math.sin(time * 0.72F + personality) * 0.65F;
         head.x = (float)Math.sin(time * 0.17F + personality * 2.0F) * 0.30F;
         head.z = (float)Math.cos(time * 0.14F + personality * 3.0F) * 0.28F;
-        head.yRot = netHeadYaw * ((float)Math.PI / 180.0F) * 0.72F
+        head.yRot = netHeadYaw * ((float)Math.PI / 180.0F) * 0.82F
                 + (float)Math.sin(time * 0.37F + personality * 5.0F) * 0.11F
                 + smoothNoise(time * 0.10F, 2.0F, seed) * 0.08F;
-        head.xRot = headPitch * ((float)Math.PI / 180.0F) * 0.58F
+        head.xRot = headPitch * ((float)Math.PI / 180.0F) * 0.62F
                 + (float)Math.sin(time * 0.29F + personality * 8.0F) * 0.07F - pet * 0.12F;
         head.zRot = (float)Math.sin(time * 0.23F + personality * 3.0F) * 0.045F;
         jaw.xRot = 0.012F + (float)Math.sin(time * 0.78F) * 0.016F + pet * 0.065F;
 
-        // The neck root is fixed to the skull's occiput. Its small local motion
-        // adds elastic lag while each child segment follows a smooth 3D curve.
+        // Follow only the skull's translation (idle bob), never its rotation.
+        // This keeps the neck attached visually while the skull can turn freely.
+        neckRoot.setPos(head.x, head.y, head.z + 4.55F);
         neckRoot.xRot = (float)Math.sin(time * 0.26F + personality * 4.0F) * 0.035F;
         neckRoot.yRot = (float)Math.sin(time * 0.21F + personality * 2.0F) * 0.028F;
         neckRoot.zRot = (float)Math.sin(time * 0.19F + personality * 3.0F) * 0.025F;
