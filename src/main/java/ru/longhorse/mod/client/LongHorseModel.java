@@ -335,6 +335,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 6 -> prep * 1.5F - hit * 2.8F;
             case 7 -> prep * 1.0F - hit * 1.2F + recover * 0.8F;
             case 8 -> prep * 1.7F - hit * 3.5F + recover * 0.3F;
+            case 9 -> prep * 1.2F - hit * 2.4F + (float)Math.sin(hit * 9.0F) * 0.8F;
+            case 10 -> -prep * 1.8F + hit * 1.4F - recover * 0.7F;
+            case 11 -> prep * 2.2F - hit * 4.2F + recover * 1.0F;
             default -> 0.0F;
         };
     }
@@ -349,6 +352,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 6 -> -prep * 0.58F + hit * 1.05F;
             case 7 -> prep * 0.35F - hit * 0.42F + recover * 0.18F;
             case 8 -> -prep * 0.62F + hit * 1.18F;
+            case 9 -> -prep * 0.48F + hit * 0.86F - recover * 0.28F;
+            case 10 -> prep * 0.72F - hit * 0.42F + recover * 0.20F;
+            case 11 -> -prep * 0.82F + hit * 1.42F - recover * 0.30F;
             default -> 0.0F;
         };
     }
@@ -361,6 +367,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 3, 6 -> side * (prep * 0.28F - hit * 0.72F);
             case 7 -> side * (prep * 0.78F - hit * 0.35F);
             case 8 -> side * (prep * 0.20F + hit * 0.95F);
+            case 9 -> side * (prep * 0.52F - hit * 0.72F + recover * 0.24F);
+            case 10 -> side * (prep * 0.16F + hit * 0.30F);
+            case 11 -> side * (prep * 0.32F - hit * 0.48F);
             default -> 0.0F;
         };
     }
@@ -372,6 +381,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 2, 6 -> side * (prep * 0.22F + hit * 0.35F);
             case 3, 5 -> side * (prep * 0.32F - hit * 0.24F);
             case 4, 7 -> side * (prep * 0.18F + hit * 0.48F - recover * 0.12F);
+            case 9 -> side * (prep * 0.30F + hit * 0.58F);
+            case 10 -> side * (prep * 0.18F - hit * 0.34F);
+            case 11 -> side * (prep * 0.12F + hit * 0.62F);
             default -> 0.0F;
         };
     }
@@ -391,6 +403,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 6 -> middle * (prep * 0.48F - hit * 0.66F);
             case 7 -> traveling * (prep * 0.25F + hit * 0.30F) * side;
             case 8 -> front * (-prep * 0.36F + hit * 1.05F) + middle * hit * 0.24F;
+            case 9 -> (float)Math.sin(progress * Math.PI * 3.0F) * (prep * 0.30F + hit * 0.72F);
+            case 10 -> front * (prep * 0.54F - hit * 0.88F) * (1.0F - progress * 0.45F);
+            case 11 -> front * (-prep * 0.42F + hit * 1.22F) + middle * hit * 0.38F;
             default -> 0.0F;
         };
     }
