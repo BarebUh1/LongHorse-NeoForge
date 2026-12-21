@@ -16,7 +16,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(
             ResourceLocation.fromNamespaceAndPath("longhorse", "long_horse"), "main");
     private static final int SEGMENTS = 280;
-    private static final int RUN_LENGTH = 20;
+    private static final int[] RUN_STARTS = {0,14,28,44,60,78,96,116,136,158,180,204,228,254};
     private static final float[] TAPER = {1.00F,0.96F,0.89F,0.80F,0.69F,0.57F,0.44F,0.32F,0.21F,0.12F,0.05F,0.0F};
 
     private final ModelPart rootPart, head, jaw;
@@ -94,7 +94,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float t=ageInTicks*0.020F;
         float pet=entity.getPetTicks()>0?(float)Math.sin((32-entity.getPetTicks())/32.0F*Math.PI):0.0F;
         float movement=(float)Math.min(1.0D,entity.getDeltaMovement().horizontalDistance()*2.0D);
-        rootPart.y=-148.0F+(float)Math.sin(t*0.74F)*2.0F+(float)Math.sin(t*0.19F)*0.65F;
+        rootPart.y=-190.0F+(float)Math.sin(t*0.74F)*2.0F+(float)Math.sin(t*0.19F)*0.65F;
         rootPart.x=(float)Math.sin(t*0.18F)*0.6F;
         rootPart.z=(float)Math.cos(t*0.15F)*0.55F;
         rootPart.zRot=(float)Math.sin(t*0.27F)*0.022F;
@@ -104,8 +104,10 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         jaw.xRot=0.012F+(float)Math.sin(t*0.82F)*0.018F+pet*0.075F;
 
         for(int i=0;i<neck.length;i++){
-            int run=i/RUN_LENGTH, local=i%RUN_LENGTH;
-            float corner=local==0?(run==0?1.40F:turnForRun(run)):0.0F;
+            int run=0;
+            while(run+1<RUN_STARTS.length && i>=RUN_STARTS[run+1]) run++;
+            float corner=i==RUN_STARTS[run]
+                    ? (run==0 ? 1.40F : (float)(Math.PI/2.0D)) : 0.0F;
             float phase=t*0.58F-i*0.055F, delayed=t*0.37F-i*0.036F+0.7F;
             neck[i].zRot=corner+(float)Math.sin(phase)*(0.0065F+movement*0.004F);
             neck[i].xRot=(float)Math.sin(delayed)*0.012F;
