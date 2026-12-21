@@ -8,7 +8,9 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -33,6 +35,9 @@ public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Boolean> FLYING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Float> FLIGHT_BLEND = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> FLIGHT_RUSH = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Integer> ATTACK_TYPE = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> ATTACK_TICKS = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
+    private static final int ATTACK_ANIMATION_LENGTH = 36;
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -56,6 +61,8 @@ public class LongHorseEntity extends PathfinderMob {
         builder.define(FLYING, false);
         builder.define(FLIGHT_BLEND, 0.0F);
         builder.define(FLIGHT_RUSH, 0.0F);
+        builder.define(ATTACK_TYPE, 0);
+        builder.define(ATTACK_TICKS, 0);
     }
 
     @Override
@@ -102,6 +109,7 @@ public class LongHorseEntity extends PathfinderMob {
         entityData.set(FLIGHT_BLEND, nextBlend);
 
         if (getPetTicks() > 0) entityData.set(PET_TICKS, getPetTicks() - 1);
+        if (getAttackTicks() > 0) entityData.set(ATTACK_TICKS, getAttackTicks() - 1);
         Player owner = level().getNearestPlayer(this, 64.0D);
         float rush = entityData.get(FLIGHT_RUSH);
         float targetRush = 0.0F;
@@ -178,6 +186,18 @@ public class LongHorseEntity extends PathfinderMob {
     }
 
     @Override
+    public boolean doHurtTarget(Entity target) {
+        boolean hit = super.doHurtTarget(target);
+        if (hit && !level().isClientSide) {
+            int next = 1 + random.nextInt(8);
+            if (next == getAttackType()) next = next % 8 + 1;
+            entityData.set(ATTACK_TYPE, next);
+            entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_LENGTH);
+        }
+        return hit;
+    }
+
+    @Override
     protected SoundEvent getAmbientSound() {
         return ModSounds.LONG_HORSE_BREATH.get();
     }
@@ -221,6 +241,12 @@ public class LongHorseEntity extends PathfinderMob {
     public boolean isFlying() { return entityData.get(FLYING); }
     public float getFlightBlend() { return entityData.get(FLIGHT_BLEND); }
     public float getFlightRush() { return entityData.get(FLIGHT_RUSH); }
+    public int getAttackType() { return entityData.get(ATTACK_TYPE); }
+    public int getAttackTicks() { return entityData.get(ATTACK_TICKS); }
+    public float getAttackProgress() {
+        return getAttackTicks() > 0
+                ? 1.0F - getAttackTicks() / (float)ATTACK_ANIMATION_LENGTH : 0.0F;
+    }
 
     public void setFlying(boolean value) {
         entityData.set(FLYING, value);
