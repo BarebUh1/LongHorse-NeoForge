@@ -52,7 +52,7 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
     outputs.file(textureFile)
 
     doLast {
-        final int scale = 8
+        final int scale = 32
         final int atlasSize = 128 * scale
         def atlas = new BufferedImage(atlasSize, atlasSize, BufferedImage.TYPE_INT_ARGB)
         def clamp = { double x -> (int)Math.max(0.0D, Math.min(255.0D, x)) }
