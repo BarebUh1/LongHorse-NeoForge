@@ -99,7 +99,7 @@ public class LongHorseEntity extends PathfinderMob {
     }
 
     @Override
-    protected int getAmbientSoundInterval() {
+    public int getAmbientSoundInterval() {
         // Heavy, slow breathing rather than a frequent creature idle noise.
         return 105 + random.nextInt(65);
     }
