@@ -1,0 +1,12 @@
+{
+  "long_horse_breath": {
+    "subtitle": "subtitles.longhorse.long_horse_breath",
+    "sounds": [
+      {
+        "name": "longhorse:long_horse_breath",
+        "volume": 0.9,
+        "pitch": 0.92
+      }
+    ]
+  }
+}
