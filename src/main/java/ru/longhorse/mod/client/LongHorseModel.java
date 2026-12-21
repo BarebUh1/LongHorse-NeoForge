@@ -193,8 +193,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
                     // Four times the former 15-26px length: now 60-104px,
                     // with a wider root and a narrower, softly tapered tip.
-                    float widthHair = 0.34F + ((strand * 3 + k * 5) % 5) * 0.075F;
-                    float depthHair = 0.26F + ((strand + k * 3) % 4) * 0.055F;
+                    float widthHair = 0.70F + ((strand * 3 + k * 5) % 5) * 0.18F;
+                    float depthHair = 0.52F + ((strand + k * 3) % 4) * 0.11F;
                     float lengthHair = 60.0F + ((strand * 7 + k * 3) % 6) * 8.0F;
 
                     CubeListBuilder hair = CubeListBuilder.create().texOffs(84, 36)
