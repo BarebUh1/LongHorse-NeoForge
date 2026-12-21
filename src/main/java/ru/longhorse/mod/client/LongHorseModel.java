@@ -24,9 +24,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private static final float SEGMENT_SPACING = 12.5F;
     // The full 840-joint chain follows a long climbing path with rounded right-angle turns.
     private static final int MANE_START = 8;
-    private static final int MANE_STEP = 14;
-    private static final int MANE_COUNT = 59;
-    private static final int STRANDS_PER_TUFT = 24;
+    private static final int MANE_STEP = 8;
+    private static final int MANE_COUNT = 103;
+    private static final int STRANDS_PER_TUFT = 40;
     private static final float[] TAPER = {
             1.00F, 0.96F, 0.89F, 0.80F, 0.69F, 0.57F,
             0.44F, 0.32F, 0.21F, 0.12F, 0.05F, 0.0F
@@ -185,7 +185,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             PartDefinition segment = parent.addOrReplaceChild(
                     String.format("neck_%03d", i), section, pivot);
 
-            // Large black mane clumps are anchored to the dorsal surface of the neck.
+            // Dense black mane clumps are anchored closely along the dorsal surface of the neck.
             if (i >= MANE_START && i < SEGMENTS - 10
                     && (i - MANE_START) % MANE_STEP == 0) {
                 int strand = (i - MANE_START) / MANE_STEP;
@@ -197,17 +197,18 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                         PartPose.offset(0.0F, -8.45F, zOffset));
 
                 for (int k = 0; k < STRANDS_PER_TUFT; k++) {
-                    // Six locks across and four rows deep create a rounded, full clump.
-                    int column = k % 6;
-                    int row = k / 6;
-                    float strandX = -2.18F + column * 0.87F + (row % 2) * 0.12F;
-                    float strandZ = -1.55F + row * 0.98F
-                            + (float)Math.sin((strand + k) * 1.7F) * 0.12F;
+                    // Eight columns by five staggered rows make each clump
+                    // overlap into a thick, continuous mane instead of thin spikes.
+                    int column = k % 8;
+                    int row = k / 8;
+                    float strandX = -2.48F + column * 0.70F + (row % 2) * 0.10F;
+                    float strandZ = -1.46F + row * 0.72F
+                            + (float)Math.sin((strand + k) * 1.7F) * 0.10F;
 
-                    // Four times the former 15-26px length: now 60-104px,
-                    // with a wider root and a narrower, softly tapered tip.
-                    float widthHair = 0.70F + ((strand * 3 + k * 5) % 5) * 0.18F;
-                    float depthHair = 0.52F + ((strand + k * 3) % 4) * 0.11F;
+                    // Dense fine locks overlap along both axes. The varied widths
+                    // give the roots volume while tips remain individually visible.
+                    float widthHair = 0.42F + ((strand * 3 + k * 5) % 5) * 0.085F;
+                    float depthHair = 0.30F + ((strand + k * 3) % 4) * 0.055F;
                     float lengthHair = 60.0F + ((strand * 7 + k * 3) % 6) * 8.0F;
 
                     CubeListBuilder hair = CubeListBuilder.create().texOffs(84, 36)
