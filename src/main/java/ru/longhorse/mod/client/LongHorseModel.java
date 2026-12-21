@@ -36,6 +36,13 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private final ModelPart head;
     private final ModelPart neckRoot;
     private final ModelPart[] neck = new ModelPart[SEGMENTS];
+    private final float[][] maneSwing = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
+    private final float[][] maneVelocity = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
+    private final float[][] maneSideSwing = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
+    private final float[][] maneSideVelocity = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
+    private float previousManeYaw;
+    private float previousManePitch;
+    private float previousManeTime = Float.NaN;
 
     public LongHorseModel(ModelPart root) {
         rootPart = root;
@@ -354,24 +361,62 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         neckRoot.zRot = (float)Math.sin(time * 0.19F + personality * 3.0F) * 0.025F
                 + breath * 0.008F;
 
-        // A delayed, gravity-led ripple travels through the hanging mane.
-        // Walking adds a small bounce; the tips lag behind their roots.
+        // Spring-damper state gives each lock weight and inertia. A quick skull
+        // turn injects momentum; the locks overshoot and gradually settle again.
+        float maneDt = Float.isNaN(previousManeTime) ? 1.0F
+                : Math.max(0.0F, Math.min(1.5F, ageInTicks - previousManeTime));
+        float yawDelta = Float.isNaN(previousManeTime) ? 0.0F
+                : netHeadYaw - previousManeYaw;
+        while (yawDelta > 180.0F) yawDelta -= 360.0F;
+        while (yawDelta < -180.0F) yawDelta += 360.0F;
+        float pitchDelta = Float.isNaN(previousManeTime) ? 0.0F
+                : headPitch - previousManePitch;
+        previousManeYaw = netHeadYaw;
+        previousManePitch = headPitch;
+        previousManeTime = ageInTicks;
+
         for (int station = 0; station < MANE_STATIONS; station++) {
             float wave = (float)Math.sin(ageInTicks * (0.105F + movement * 0.055F)
                     - station * 0.31F + personality * 5.0F);
             float secondary = (float)Math.sin(ageInTicks * 0.17F - station * 0.19F);
+            float stationWeight = 0.72F + station / (float)(MANE_STATIONS - 1) * 0.55F;
             for (int side = 0; side < MANE_SIDES; side++) {
                 int group = station * MANE_SIDES + side;
                 float sideSign = side == 0 ? -1.0F : 1.0F;
                 for (int lock = 0; lock < MANE_LOCKS; lock++) {
                     float phase = lock * 0.72F + side * 0.45F;
-                    float tipLag = 1.0F + lock * 0.28F;
+                    float tipLag = 1.0F + lock * 0.34F;
+                    float targetSwing = 0.10F + wave * 0.075F * tipLag
+                            + movement * (float)Math.sin(limbSwing * 0.7F
+                            - station * 0.22F + phase) * 0.10F;
+                    float targetSide = sideSign * (0.08F + secondary * 0.055F * tipLag)
+                            + (float)Math.sin(ageInTicks * 0.13F + phase
+                            + station * 0.12F) * 0.045F;
+
+                    // Angular acceleration is strongest near the skull and
+                    // travels down the mane with a subtle delay.
+                    if (maneDt > 0.0F) {
+                        maneVelocity[group][lock] += pitchDelta * 0.0018F
+                                * stationWeight * tipLag;
+                        maneSideVelocity[group][lock] -= yawDelta * 0.0028F
+                                * stationWeight * tipLag * sideSign;
+                        float spring = 0.16F / tipLag;
+                        maneVelocity[group][lock] += (targetSwing - maneSwing[group][lock])
+                                * spring * maneDt;
+                        maneSideVelocity[group][lock] += (targetSide - maneSideSwing[group][lock])
+                                * spring * maneDt;
+                        float damping = (0.30F + lock * 0.035F) * maneDt;
+                        maneVelocity[group][lock] *= Math.max(0.0F, 1.0F - damping);
+                        maneSideVelocity[group][lock] *= Math.max(0.0F, 1.0F - damping);
+                        maneSwing[group][lock] += maneVelocity[group][lock] * maneDt;
+                        maneSideSwing[group][lock] += maneSideVelocity[group][lock] * maneDt;
+                    }
+
                     ModelPart strand = maneLocks[group][lock];
-                    strand.xRot = 0.10F + wave * 0.075F * tipLag
-                            + movement * (float)Math.sin(limbSwing * 0.7F - station * 0.22F + phase) * 0.10F;
-                    strand.zRot = sideSign * (0.08F + secondary * 0.055F * tipLag)
-                            + (float)Math.sin(ageInTicks * 0.13F + phase + station * 0.12F) * 0.045F;
-                    strand.yRot = (float)Math.sin(ageInTicks * 0.09F - station * 0.16F + phase) * 0.035F;
+                    strand.xRot = maneSwing[group][lock];
+                    strand.zRot = maneSideSwing[group][lock];
+                    strand.yRot = (float)Math.sin(ageInTicks * 0.09F
+                            - station * 0.16F + phase) * 0.035F;
                 }
             }
         }
