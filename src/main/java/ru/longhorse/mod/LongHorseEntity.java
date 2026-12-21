@@ -32,6 +32,7 @@ public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> PET_TICKS = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> FLYING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Float> FLIGHT_BLEND = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> FLIGHT_RUSH = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -54,6 +55,7 @@ public class LongHorseEntity extends PathfinderMob {
         builder.define(PET_TICKS, 0);
         builder.define(FLYING, false);
         builder.define(FLIGHT_BLEND, 0.0F);
+        builder.define(FLIGHT_RUSH, 0.0F);
     }
 
     @Override
@@ -101,6 +103,17 @@ public class LongHorseEntity extends PathfinderMob {
 
         if (getPetTicks() > 0) entityData.set(PET_TICKS, getPetTicks() - 1);
         Player owner = level().getNearestPlayer(this, 64.0D);
+        float rush = entityData.get(FLIGHT_RUSH);
+        float targetRush = 0.0F;
+        if (isFlying() && isFollowing() && !isStaying() && owner != null) {
+            double playerSpeed = owner.getDeltaMovement().horizontalDistance();
+            double separation = Math.sqrt(distanceToSqr(owner));
+            float speedRush = Mth.clamp((float)((playerSpeed - 0.10D) / 0.34D), 0.0F, 1.0F);
+            float catchupRush = Mth.clamp((float)((separation - 9.0D) / 22.0D), 0.0F, 0.72F);
+            targetRush = Math.max(speedRush, catchupRush);
+        }
+        entityData.set(FLIGHT_RUSH, Mth.lerp(targetRush > rush ? 0.075F : 0.045F,
+                rush, targetRush));
 
         // Fly directly in 3D space while following the nearest player.
         if (isFlying()) {
@@ -109,13 +122,15 @@ public class LongHorseEntity extends PathfinderMob {
                 Vec3 look = owner.getLookAngle();
                 boolean hovering = owner.getDeltaMovement().horizontalDistanceSqr() < 0.0025D;
                 double hoverBob = hovering ? Math.sin(tickCount * 0.075D) * 0.28D : 0.0D;
-                Vec3 target = new Vec3(owner.getX() - look.x * 3.0D,
-                        owner.getY() + 2.4D + hoverBob, owner.getZ() - look.z * 3.0D);
+                float rush = getFlightRush();
+                double followDistance = 3.0D - rush * 0.65D;
+                Vec3 target = new Vec3(owner.getX() - look.x * followDistance,
+                        owner.getY() + 2.4D + hoverBob, owner.getZ() - look.z * followDistance);
                 Vec3 offset = target.subtract(position());
-                Vec3 velocity = offset.scale(0.075D)
+                Vec3 velocity = offset.scale(0.075D + rush * 0.055D)
                         .subtract(getDeltaMovement().scale(0.18D));
                 double speed = velocity.length();
-                double maxSpeed = hovering ? 0.30D : 0.48D;
+                double maxSpeed = hovering ? 0.30D + rush * 0.35D : 0.48D + rush * 0.82D;
                 if (speed > maxSpeed) velocity = velocity.scale(maxSpeed / speed);
                 move(MoverType.SELF, velocity);
                 setDeltaMovement(Vec3.ZERO);
@@ -205,6 +220,7 @@ public class LongHorseEntity extends PathfinderMob {
     public boolean isGuarding() { return entityData.get(GUARDING); }
     public boolean isFlying() { return entityData.get(FLYING); }
     public float getFlightBlend() { return entityData.get(FLIGHT_BLEND); }
+    public float getFlightRush() { return entityData.get(FLIGHT_RUSH); }
 
     public void setFlying(boolean value) {
         entityData.set(FLYING, value);
