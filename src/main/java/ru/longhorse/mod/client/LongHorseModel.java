@@ -91,45 +91,42 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     }
 
     /**
-     * Each summon gets 4-10 bends with independently randomised gaps, angles,
-     * direction, sharpness and dwell length. Weighted spacing creates visibly
-     * uneven distances between corners; narrow easing windows keep them sharp
-     * without producing snapping or unstable per-frame random jitter.
+     * One component of a shared 3D bend sequence.
+     * axis 0 = pitch (X), axis 1 = roll/twist (Y), axis 2 = yaw (Z).
+     * Bend positions are shared by all axes, but angles and directions differ,
+     * so one bend can turn diagonally through three-dimensional space.
      */
-    private static float randomBendPath(float progress, int seed) {
-        int bendCount = 4 + Math.floorMod(seed, 7);
+    private static float randomBendPath(float progress, int seed, int axis) {
+        int bendCount = 4 + Math.floorMod(hash(seed, 91, 37), 7);
         float totalWeight = 0.0F;
-
-        // Random interval weights: one gap may be over three times another.
         for (int bend = 0; bend < bendCount; bend++) {
-            totalWeight += 0.38F + random01(seed, bend, 20) * 1.72F;
+            totalWeight += 0.34F + random01(seed, bend, 20) * 1.82F;
         }
 
         float cumulativeWeight = 0.0F;
         float angle = 0.0F;
         for (int bend = 0; bend < bendCount; bend++) {
-            float weight = 0.38F + random01(seed, bend, 20) * 1.72F;
+            float weight = 0.34F + random01(seed, bend, 20) * 1.82F;
             float interval = 0.69F * weight / totalWeight;
             float start = 0.065F + 0.69F * cumulativeWeight / totalWeight;
-
-            // Reserve a different fraction of each interval for the actual turn.
-            float turnFraction = 0.48F + random01(seed, bend, 21) * 0.30F;
+            float turnFraction = 0.42F + random01(seed, bend, 21) * 0.36F;
             float turnSpan = interval * turnFraction;
 
-            // Narrow ramps produce a crisp corner, with a tiny rounded shoulder.
-            float riseWidth = turnSpan * (0.055F + random01(seed, bend, 22) * 0.065F);
-            float fallWidth = turnSpan * (0.055F + random01(seed, bend, 23) * 0.075F);
+            // Narrow, eased ramps preserve sharp corners without snapping.
+            float riseWidth = turnSpan * (0.035F + random01(seed, bend, 22) * 0.055F);
+            float fallWidth = turnSpan * (0.035F + random01(seed, bend, 23) * 0.060F);
             float hold = Math.max(0.0F, turnSpan - riseWidth - fallWidth);
-
             float entering = smoothstep((progress - start) / riseWidth);
             float leaving = smoothstep((progress - (start + riseWidth + hold)) / fallWidth);
+            float pulse = entering - leaving;
 
-            // Every bend has its own angle (42-158 degrees), not a repeated 90° turn.
-            float degrees = 42.0F + random01(seed, bend, 24) * 116.0F;
-            float turnRadians = degrees * ((float)Math.PI / 180.0F);
-            float direction = random01(seed, bend, 25) < 0.5F ? -1.0F : 1.0F;
-            angle += direction * turnRadians * (entering - leaving);
-
+            // Each turn has separate angle and sign on X, Y and Z.
+            float minDegrees = axis == 1 ? 12.0F : (axis == 0 ? 22.0F : 25.0F);
+            float degreeRange = axis == 1 ? 93.0F : (axis == 0 ? 70.0F : 93.0F);
+            float degrees = minDegrees + random01(seed, bend, 30 + axis) * degreeRange;
+            float direction = random01(seed, bend, 40 + axis) < 0.5F ? -1.0F : 1.0F;
+            float axisWeight = axis == 1 ? 0.82F : 1.0F;
+            angle += direction * degrees * ((float)Math.PI / 180.0F) * axisWeight * pulse;
             cumulativeWeight += weight;
         }
         return angle;
@@ -298,14 +295,19 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     * (float)Math.sin(time * 0.72F - progress * 8.0F) * 0.025F;
 
             float headBlend = 0.10F * (1.0F - smoothstep(progress / 0.04F));
-            float targetZ = randomBendPath(progress, seed)
+            // Independent, seed-stable bend angles on all three spatial axes.
+            // X and Z alter the neck path; Y twists its cross-section around itself.
+            float targetZ = randomBendPath(progress, seed, 2)
                     + headBlend + waveMask * (travellingWave + randomMotion + movementWave);
             float targetX = waveMask * (
-                    smoothNoise(progress * spatialScale * 0.8F,
+                    randomBendPath(progress, seed, 0)
+                    + smoothNoise(progress * spatialScale * 0.8F,
                             ageInTicks / (timeScale * 0.82F), seed ^ 0x13579BDF) * 0.11F
                     + (float)Math.sin(time * 0.24F - progress * 4.8F) * 0.025F);
-            float targetY = waveMask * smoothNoise(progress * spatialScale * 1.1F,
-                    ageInTicks / (timeScale * 0.67F), seed ^ 0x2468ACE0) * 0.095F;
+            float targetY = waveMask * (
+                    randomBendPath(progress, seed, 1)
+                    + smoothNoise(progress * spatialScale * 1.1F,
+                            ageInTicks / (timeScale * 0.67F), seed ^ 0x2468ACE0) * 0.095F);
 
             neck[i].zRot = targetZ - previousZ;
             neck[i].xRot = targetX - previousX;
