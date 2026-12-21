@@ -375,11 +375,24 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         previousManePitch = headPitch;
         previousManeTime = ageInTicks;
 
+        // A slow, coherent ambient breeze moves the mane even while the creature
+        // stands still. Gusts travel along the neck; rain slightly amplifies them.
+        float windField = smoothNoise(ageInTicks * 0.0065F, 1.7F, seed ^ 0x4F1BBCDC);
+        float gustField = smoothNoise(ageInTicks * 0.017F, 4.3F, seed ^ 0x2D5A71E3);
+        float windDirection = (float)Math.sin(ageInTicks * 0.0045F + windField * 1.8F);
+        float gustStrength = 0.45F + (gustField + 1.0F) * 0.275F;
+        float weatherWind = entity.level().isRaining() ? 1.35F : 1.0F;
+        float ambientWind = (0.035F + Math.abs(windField) * 0.035F)
+                * gustStrength * weatherWind;
+
         for (int station = 0; station < MANE_STATIONS; station++) {
             float wave = (float)Math.sin(ageInTicks * (0.105F + movement * 0.055F)
                     - station * 0.31F + personality * 5.0F);
             float secondary = (float)Math.sin(ageInTicks * 0.17F - station * 0.19F);
             float stationWeight = 0.72F + station / (float)(MANE_STATIONS - 1) * 0.55F;
+            float windWave = (float)Math.sin(ageInTicks * 0.012F - station * 0.24F
+                    + windField * 2.0F);
+            float stationWind = ambientWind * (0.55F + station / (float)(MANE_STATIONS - 1) * 0.8F);
             for (int side = 0; side < MANE_SIDES; side++) {
                 int group = station * MANE_SIDES + side;
                 float sideSign = side == 0 ? -1.0F : 1.0F;
@@ -388,10 +401,12 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     float tipLag = 1.0F + lock * 0.34F;
                     float targetSwing = 0.10F + wave * 0.075F * tipLag
                             + movement * (float)Math.sin(limbSwing * 0.7F
-                            - station * 0.22F + phase) * 0.10F;
+                            - station * 0.22F + phase) * 0.10F
+                            + stationWind * windWave * tipLag * 0.85F;
                     float targetSide = sideSign * (0.08F + secondary * 0.055F * tipLag)
                             + (float)Math.sin(ageInTicks * 0.13F + phase
-                            + station * 0.12F) * 0.045F;
+                            + station * 0.12F) * 0.045F
+                            + windDirection * stationWind * (0.75F + lock * 0.22F);
 
                     // Angular acceleration is strongest near the skull and
                     // travels down the mane with a subtle delay.
