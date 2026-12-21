@@ -135,7 +135,7 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
         for (def box : boneBoxes) {
             int u = box[0] as int, v = box[1] as int
             int w = box[2] as int, h = box[3] as int
-            for (int i = 0; i < Math.max(3, (w * h) / 30); i++) {
+            for (int i = 0; i < Math.max(3, (int)Math.floor((w * h) / 30.0D)); i++) {
                 int x = u * scale + 2 * scale + detailRandom.nextInt(Math.max(1, (w - 4) * scale))
                 int y = v * scale + 2 * scale + detailRandom.nextInt(Math.max(1, (h - 4) * scale))
                 graphics.setColor(new Color(104, 78, 54, 185))
