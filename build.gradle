@@ -205,7 +205,7 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
                 graphics.setColor(new Color(65, 43, 29, 22 + ring * 8))
                 graphics.setStroke(new BasicStroke((float)((1.0F + (4 - ring) * 0.38F) * scale),
                         BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND))
-                graphics.drawOval(cx - radius, cy - radius / 2, radius * 2, radius)
+                graphics.drawOval(cx - radius, cy - radius.intdiv(2), radius * 2, radius)
             }
             for (int crack = 0; crack < 9; crack++) {
                 int x = cx + (detail.nextInt(13) - 6) * scale
