@@ -30,14 +30,12 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
     private final ModelPart rootPart;
     private final ModelPart head;
-    private final ModelPart jaw;
     private final ModelPart neckRoot;
     private final ModelPart[] neck = new ModelPart[SEGMENTS];
 
     public LongHorseModel(ModelPart root) {
         rootPart = root;
         head = root.getChild("head");
-        jaw = head.getChild("lower_jaw");
         neckRoot = root.getChild("neck_root");
         neck[0] = neckRoot.getChild("neck_000");
         for (int i = 1; i < neck.length; i++) {
@@ -158,6 +156,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 .addBox(-1.30F, -0.92F, -22.0F, 2.6F, 1.85F, 3.8F,
                         new CubeDeformation(0.10F))
                 .texOffs(20, 36)
+                .addBox(-0.96F, -0.70F, -27.5F, 1.92F, 1.48F, 7.2F,
+                        new CubeDeformation(0.08F))
+                .texOffs(20, 36)
                 .addBox(-1.10F, -2.05F, -14.3F, 2.2F, 0.75F, 9.7F,
                         new CubeDeformation(0.06F))
                 // Cheekbones and sculpted brow arches.
@@ -175,13 +176,13 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                         new CubeDeformation(0.26F)),
                 PartPose.ZERO);
 
-        // Dark, recessed eye sockets with a raised orbital rim.
-        head.addOrReplaceChild("left_socket", CubeListBuilder.create().texOffs(0, 36)
-                .addBox(-1.05F, -1.55F, -2.0F, 2.1F, 3.1F, 4.0F),
-                PartPose.offset(-4.00F, -1.0F, -2.55F));
-        head.addOrReplaceChild("right_socket", CubeListBuilder.create().texOffs(0, 36)
-                .addBox(-1.05F, -1.55F, -2.0F, 2.1F, 3.1F, 4.0F),
-                PartPose.offset(4.00F, -1.0F, -2.55F));
+        // Empty orbital cavities: dark inset surfaces, no eyeballs or corneas.
+        head.addOrReplaceChild("left_socket", CubeListBuilder.create().texOffs(0, 100)
+                .addBox(-0.10F, -1.45F, -1.75F, 0.18F, 2.9F, 3.5F),
+                PartPose.offset(-4.82F, -1.0F, -2.55F));
+        head.addOrReplaceChild("right_socket", CubeListBuilder.create().texOffs(0, 100)
+                .addBox(-0.08F, -1.45F, -1.75F, 0.18F, 2.9F, 3.5F),
+                PartPose.offset(4.82F, -1.0F, -2.55F));
 
         // Two separate nasal openings.
         head.addOrReplaceChild("left_nostril", CubeListBuilder.create().texOffs(0, 48)
@@ -191,23 +192,21 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 .addBox(-0.40F, -0.28F, -0.12F, 0.8F, 0.56F, 0.30F),
                 PartPose.offset(1.05F, 0.18F, -21.8F));
 
-        // Long, independently animated lower jaw with incisors and irregular teeth.
-        PartDefinition jaw = head.addOrReplaceChild("lower_jaw", CubeListBuilder.create()
-                .texOffs(68, 18)
-                .addBox(-2.25F, 0.0F, -10.0F, 4.5F, 1.65F, 13.0F,
-                        new CubeDeformation(0.22F))
-                .texOffs(84, 36)
-                .addBox(-1.50F, 0.62F, -10.25F, 3.0F, 0.85F, 2.2F),
-                PartPose.offset(0.0F, 1.55F, -7.7F));
-        CubeListBuilder teeth = CubeListBuilder.create();
-        float[] toothX = {-1.72F, -0.58F, 0.58F, 1.72F};
-        float[] toothZ = {-8.8F, -6.0F, -3.2F, -8.8F};
-        for (int i = 0; i < toothX.length; i++) {
-            float height = (i == 1 || i == 2) ? 1.55F : 1.15F;
-            teeth.texOffs(14, 36).addBox(toothX[i] - 0.34F, 1.02F, toothZ[i],
-                    0.68F, height, 0.85F);
+        // A straight, even upper dental arcade. The lower jaw is absent;
+        // the teeth remain visible along the underside of the elongated muzzle.
+        PartDefinition upperTeeth = head.addOrReplaceChild("upper_teeth",
+                CubeListBuilder.create(), PartPose.offset(0.0F, 1.12F, -13.2F));
+        for (int row = 0; row < 2; row++) {
+            for (int tooth = 0; tooth < 8; tooth++) {
+                float x = row == 0 ? -0.72F : 0.08F;
+                float z = -12.0F + tooth * 2.15F;
+                upperTeeth.addOrReplaceChild("tooth_" + row + "_" + tooth,
+                        CubeListBuilder.create().texOffs(32, 100)
+                                .addBox(x, 0.0F, z, 0.64F, 1.18F, 0.82F,
+                                        new CubeDeformation(0.025F)),
+                        PartPose.ZERO);
+            }
         }
-        jaw.addOrReplaceChild("teeth", teeth, PartPose.ZERO);
 
         // Independent neck pivot: positioned behind the skull but parented to
         // the body root, so head rotation never carries the long neck with it.
@@ -277,7 +276,6 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         // The skull freely looks around on its own pivot.
         head.y = 10.0F + (float)Math.sin(time * 0.72F + personality) * 0.65F
                 + breathPulse * 0.20F - deepExhale * 0.42F;
-        head.xRot += breath * 0.012F;
         head.x = (float)Math.sin(time * 0.17F + personality * 2.0F) * 0.30F;
         head.z = (float)Math.cos(time * 0.14F + personality * 3.0F) * 0.28F;
         head.yRot = netHeadYaw * ((float)Math.PI / 180.0F) * 0.82F
@@ -289,8 +287,6 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         head.yRot += deepExhale * 0.075F;
         head.zRot = (float)Math.sin(time * 0.23F + personality * 3.0F) * 0.045F;
         // The jaw and muzzle subtly open on each forceful exhale.
-        jaw.xRot = 0.012F + (float)Math.sin(time * 0.78F) * 0.016F
-                + breathPulse * 0.035F + deepExhale * 0.095F + pet * 0.065F;
 
         // Follow only the skull's translation (idle bob), never its rotation.
         // This keeps the neck attached visually while the skull can turn freely.
