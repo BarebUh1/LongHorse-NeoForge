@@ -130,7 +130,6 @@ public class LongHorseEntity extends PathfinderMob {
                 Vec3 look = owner.getLookAngle();
                 boolean hovering = owner.getDeltaMovement().horizontalDistanceSqr() < 0.0025D;
                 double hoverBob = hovering ? Math.sin(tickCount * 0.075D) * 0.28D : 0.0D;
-                float rush = getFlightRush();
                 double followDistance = 3.0D - rush * 0.65D;
                 Vec3 target = new Vec3(owner.getX() - look.x * followDistance,
                         owner.getY() + 2.4D + hoverBob, owner.getZ() - look.z * followDistance);
