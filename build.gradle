@@ -1,5 +1,5 @@
+import java.awt.BasicStroke
 import java.awt.Color
-import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 import java.util.Random
@@ -43,8 +43,7 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
 }
 sourceSets.main.resources.srcDir generateModMetadata
 
-// Build the 1024x1024 UV atlas from a small, hand-painted procedural map.
-// This keeps the PNG reproducible and avoids storing a fragile binary blob.
+// Generate a detailed 1024x1024 UV atlas for the skull and shadow-hide.
 def generatedLongHorseResources = layout.buildDirectory.dir('generated/longHorseResources')
 def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
     def textureFile = generatedLongHorseResources.map {
@@ -53,77 +52,102 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
     outputs.file(textureFile)
 
     doLast {
-        def atlas = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB)
-        def clamp = { int value -> Math.max(0, Math.min(255, value)) }
+        final int scale = 8
+        def atlas = new BufferedImage(128 * scale, 128 * scale, BufferedImage.TYPE_INT_ARGB)
+        def clamp = { double value -> (int)Math.max(0.0D, Math.min(255.0D, value)) }
 
         def paintTile = { int u, int v, int w, int h, String kind, int seed ->
             def random = new Random(seed)
-            for (int y = 0; y < h; y++) {
-                for (int x = 0; x < w; x++) {
-                    int noise = random.nextInt(19) - 9
-                    int red, green, blue
+            int width = w * scale
+            int height = h * scale
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    double nx = x / (double)width
+                    double ny = y / (double)height
+                    double grain = random.nextGaussian() * 4.8D
+                    double cloud = Math.sin(x * 0.031D + Math.sin(y * 0.017D) * 1.8D) * 5.0D
+                            + Math.sin(x * 0.013D - y * 0.021D) * 4.0D
+                    double red, green, blue
                     if (kind == 'dark') {
-                        int wave = (int)(Math.sin(x * 1.35D + Math.sin(y * 0.7D) * 1.5D) * 6.0D)
-                        int ridge = (x % 8 == 0) ? 8 : 0
-                        int rust = random.nextDouble() < 0.08D ? 12 : 0
-                        red = 20 + wave + noise + ridge + rust
-                        green = 15 + wave + (int)(noise * 0.8D) + (int)(ridge * 0.65D) + (int)(rust * 0.45D)
-                        blue = 13 + (int)(wave * 0.6D) + (int)(noise * 0.6D) + (int)(ridge * 0.4D)
+                        double ridge = Math.sin(x * 0.075D + Math.sin(y * 0.035D) * 1.5D) * 7.0D
+                        double rust = Math.max(0.0D, Math.sin(x * 0.037D + y * 0.055D + seed) * 8.0D)
+                        red = 20.0D + grain + cloud + ridge + rust
+                        green = 14.0D + grain * 0.78D + cloud * 0.72D + ridge * 0.65D + rust * 0.42D
+                        blue = 12.0D + grain * 0.55D + cloud * 0.48D + ridge * 0.42D
                     } else if (kind == 'bone') {
-                        int stain = random.nextDouble() < 0.12D ? -22 : 0
-                        int vein = (x % 9 == 0 || random.nextDouble() < 0.05D) ? -8 : 0
-                        red = 204 + noise + stain
-                        green = 187 + noise + stain + vein
-                        blue = 155 + noise + stain + vein
+                        double edge = Math.min(Math.min(nx, 1.0D - nx), Math.min(ny, 1.0D - ny))
+                        double warm = Math.sin(x * 0.032D + y * 0.026D) * 4.0D
+                                + Math.cos(x * 0.019D - y * 0.024D) * 4.0D
+                        double stain = random.nextDouble() < 0.035D ? -24.0D : 0.0D
+                        double shade = Math.min(9.0D, edge * 50.0D)
+                        red = 211.0D + grain * 0.45D + warm + stain - shade
+                        green = 194.0D + grain * 0.42D + warm * 0.8D + stain * 0.9D - shade
+                        blue = 160.0D + grain * 0.35D + warm * 0.55D + stain * 0.8D - shade
                     } else if (kind == 'tooth') {
-                        int ivory = (int)(Math.sin((y / (double)Math.max(1, h)) * Math.PI) * 10.0D) + noise / 2
-                        red = 226 + ivory
-                        green = 211 + ivory
-                        blue = 175 + ivory
+                        double ivory = Math.sin(ny * Math.PI) * 8.0D + grain * 0.3D
+                        red = 232.0D + ivory
+                        green = 217.0D + ivory
+                        blue = 184.0D + ivory * 0.8D
+                    } else if (kind == 'socket') {
+                        double radial = Math.sqrt(Math.pow((nx - 0.5D) * 2.0D, 2.0D)
+                                + Math.pow((ny - 0.5D) * 2.0D, 2.0D))
+                        red = 4.0D + radial * 26.0D + grain * 0.12D
+                        green = 3.0D + radial * 17.0D + grain * 0.1D
+                        blue = 3.0D + radial * 14.0D + grain * 0.08D
                     } else {
-                        int glow = Math.max(0, 10 - Math.abs(x - w / 2) - Math.abs(y - h / 2))
-                        red = 4 + glow
-                        green = 3 + glow / 2
-                        blue = 3 + glow / 3
+                        double radial = Math.sqrt(Math.pow((nx - 0.5D) * 2.0D, 2.0D)
+                                + Math.pow((ny - 0.5D) * 2.0D, 2.0D))
+                        red = 31.0D + radial * 32.0D + grain * 0.3D
+                        green = 21.0D + radial * 20.0D + grain * 0.25D
+                        blue = 16.0D + radial * 14.0D + grain * 0.2D
                     }
-                    atlas.setRGB(u + x, v + y,
-                            new Color(clamp(red), clamp(green), clamp(blue), 255).getRGB())
-                }
-            }
-
-            // Fine cracks and short striations in the shadow hide.
-            if (kind == 'dark') {
-                for (int i = 0; i < 22; i++) {
-                    int x = u + random.nextInt(w)
-                    int y = v + random.nextInt(h)
-                    int length = 1 + random.nextInt(4)
-                    for (int j = 0; j < length && y + j < v + h; j++) {
-                        atlas.setRGB(x, y + j, new Color(82, 52, 36, 255).getRGB())
-                    }
+                    int argb = new Color(clamp(red), clamp(green), clamp(blue), 255).getRGB()
+                    atlas.setRGB(u * scale + x, v * scale + y, argb)
                 }
             }
         }
 
-        paintTile(0, 0, 28, 16, 'dark', 77)
-        paintTile(32, 0, 28, 16, 'bone', 78)
-        paintTile(0, 18, 32, 15, 'bone', 79)
-        paintTile(34, 18, 32, 15, 'bone', 80)
-        paintTile(68, 18, 28, 11, 'bone', 81)
-        paintTile(0, 36, 12, 7, 'socket', 82)
-        paintTile(14, 36, 4, 3, 'tooth', 83)
-        paintTile(20, 36, 18, 10, 'bone', 84)
-        paintTile(40, 36, 20, 10, 'bone', 85)
-        paintTile(0, 48, 12, 6, 'socket', 86)
+        paintTile(0, 0, 28, 18, 'dark', 101)
+        paintTile(32, 0, 28, 18, 'bone', 102)
+        paintTile(0, 18, 32, 15, 'bone', 103)
+        paintTile(34, 18, 32, 15, 'bone', 104)
+        paintTile(68, 18, 28, 11, 'bone', 105)
+        paintTile(0, 36, 12, 7, 'socket', 106)
+        paintTile(14, 36, 4, 3, 'tooth', 107)
+        paintTile(20, 36, 18, 10, 'bone', 108)
+        paintTile(40, 36, 20, 10, 'bone', 109)
+        paintTile(0, 48, 12, 6, 'nose', 110)
+        paintTile(84, 36, 16, 14, 'dark', 111)
+
+        // Fine engraved cracks and exposed reddish-brown ridges.
+        def graphics = atlas.createGraphics()
+        graphics.setStroke(new BasicStroke(1.5F))
+        def detailRandom = new Random(20261222L)
+        for (int i = 0; i < 90; i++) {
+            int x = detailRandom.nextInt(28 * scale)
+            int y = detailRandom.nextInt(18 * scale)
+            graphics.setColor(new Color(82, 52, 36, 210))
+            graphics.drawLine(x, y, x + detailRandom.nextInt(9) - 4,
+                    Math.min(18 * scale - 1, y + 4 + detailRandom.nextInt(25)))
+        }
+        def boneBoxes = [[0,18,32,15],[34,18,32,15],[68,18,28,11],
+                         [20,36,18,10],[40,36,20,10],[32,0,28,18]]
+        for (def box : boneBoxes) {
+            int u = box[0] as int, v = box[1] as int
+            int w = box[2] as int, h = box[3] as int
+            for (int i = 0; i < Math.max(3, (w * h) / 30); i++) {
+                int x = u * scale + 2 * scale + detailRandom.nextInt(Math.max(1, (w - 4) * scale))
+                int y = v * scale + 2 * scale + detailRandom.nextInt(Math.max(1, (h - 4) * scale))
+                graphics.setColor(new Color(104, 78, 54, 185))
+                graphics.drawLine(x, y, x + detailRandom.nextInt(25) - 12,
+                        y + 5 + detailRandom.nextInt(22))
+            }
+        }
+        graphics.dispose()
 
         def output = textureFile.get().asFile
         output.parentFile.mkdirs()
-        def highRes = new BufferedImage(1024, 1024, BufferedImage.TYPE_INT_ARGB)
-        def graphics = highRes.createGraphics()
-        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
-                RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR)
-        graphics.drawImage(atlas, 0, 0, 1024, 1024, null)
-        graphics.dispose()
-        ImageIO.write(highRes, 'png', output)
+        ImageIO.write(atlas, 'png', output)
     }
 }
 sourceSets.main.resources.srcDir generatedLongHorseResources
