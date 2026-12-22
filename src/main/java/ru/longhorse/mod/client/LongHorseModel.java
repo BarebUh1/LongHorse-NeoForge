@@ -200,7 +200,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 .addBox(-1.30F, -0.92F, -22.0F, 2.6F, 1.85F, 3.8F,
                         new CubeDeformation(0.10F))
                 .texOffs(20, 36)
-                .addBox(-0.96F, -0.70F, -27.5F, 1.92F, 1.48F, 7.2F,
+                .addBox(-0.96F, -0.70F, -27.5F, 1.92F, 1.48F, 36.0F,
                         new CubeDeformation(0.08F))
                 .texOffs(20, 36)
                 .addBox(-1.10F, -2.05F, -14.3F, 2.2F, 0.75F, 9.7F,
