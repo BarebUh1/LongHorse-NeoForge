@@ -95,11 +95,11 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
                                 * Math.cos(ny * 9.0D - nx * 3.0D) * 5.5D
                         double stain = random.nextDouble() < 0.032D ? -29.0D : 0.0D
                         double pore = random.nextDouble() < 0.035D ? -12.0D : 0.0D
-                        r = 211.0D + grain * 3.2D + cloud * 0.5D + marble + wash + stain + pore - patina
-                        g = 192.0D + grain * 2.8D + cloud * 0.45D + marble * 0.78D + wash * 0.72D
-                                + stain * 0.9D + pore - patina
-                        b = 157.0D + grain * 2.1D + cloud * 0.38D + marble * 0.52D + wash * 0.48D
-                                + stain * 0.78D + pore - patina * 0.8D
+                        r = 229.0D + grain * 3.0D + cloud * 0.5D + marble + wash + stain + pore - patina * 0.72D
+                        g = 218.0D + grain * 2.7D + cloud * 0.45D + marble * 0.78D + wash * 0.72D
+                                + stain * 0.9D + pore - patina * 0.72D
+                        b = 190.0D + grain * 2.1D + cloud * 0.38D + marble * 0.52D + wash * 0.48D
+                                + stain * 0.78D + pore - patina * 0.68D
                     } else if (kind == 'mane') {
                         // Layered raven-black hair: individual fibres catch a faint
                         // charcoal-brown sheen while the deeper grooves stay almost black.
