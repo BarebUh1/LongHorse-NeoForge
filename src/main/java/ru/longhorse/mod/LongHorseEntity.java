@@ -246,9 +246,25 @@ public class LongHorseEntity extends PathfinderMob {
         if (lungeCooldown > 0) lungeCooldown--;
         if (airAttackCooldown > 0) airAttackCooldown--;
 
-        // Flying hunters periodically choose one of three dedicated aerial attacks.
-        // This is independent of the ground melee goal, which is disabled in flight.
-        if (isFlying() && isAggressive() && getTarget() instanceof LivingEntity airTarget
+        // Guard mode keeps scanning for threats while airborne too; the ground
+        // guard branch below is skipped by the early return in the flight handler.
+        if (isFlying() && isGuarding()) {
+            Player protectedPlayer = level().getNearestPlayer(this, 64.0D);
+            if (protectedPlayer != null) {
+                Monster threat = level().getEntitiesOfClass(Monster.class,
+                        getBoundingBox().inflate(32.0D, 24.0D, 32.0D),
+                        mob -> mob.isAlive() && mob.distanceToSqr(protectedPlayer) <= 196.0D)
+                        .stream().min((a, b) -> Double.compare(
+                                a.distanceToSqr(protectedPlayer), b.distanceToSqr(protectedPlayer)))
+                        .orElse(null);
+                if (threat != null) setTarget(threat);
+                else if (getTarget() instanceof Monster) setTarget(null);
+            }
+        }
+
+        // Flying Long Horse uses the dedicated aerial attacks whenever it has
+        // a valid combat target, not only while the rage flag is active.
+        if (isFlying() && getTarget() instanceof LivingEntity airTarget
                 && airTarget.isAlive() && getAttackTicks() == 0 && airAttackCooldown <= 0
                 && distanceToSqr(airTarget) <= 256.0D) {
             int aerialType = 15 + random.nextInt(3);
@@ -314,9 +330,9 @@ public class LongHorseEntity extends PathfinderMob {
         if (isFlying()) {
             getNavigation().stop();
             LivingEntity combatTarget = getTarget();
-            boolean attackingInFlight = getAttackTicks() > 0
-                    && combatTarget != null && combatTarget.isAlive();
-            LivingEntity flightTarget = attackingInFlight ? combatTarget : owner;
+            boolean hasCombatTarget = combatTarget != null && combatTarget.isAlive();
+            boolean attackingInFlight = getAttackTicks() > 0 && hasCombatTarget;
+            LivingEntity flightTarget = hasCombatTarget ? combatTarget : owner;
             if ((getAttackType() == 16 || getAttackType() == 17)
                     && getAttackTicks() > 0) {
                 // Dive and spiral attacks have their own 3D steering in
@@ -324,36 +340,40 @@ public class LongHorseEntity extends PathfinderMob {
                 setDeltaMovement(Vec3.ZERO);
                 return;
             }
-            if (isFollowing() && !isStaying() && flightTarget != null) {
+            if (((isFollowing() && !isStaying()) || hasCombatTarget) && flightTarget != null) {
                 Vec3 look = flightTarget.getLookAngle();
                 boolean hovering = flightTarget.getDeltaMovement().horizontalDistanceSqr() < 0.0025D;
                 double hoverBob = hovering ? Math.sin(tickCount * 0.075D) * 0.28D : 0.0D;
-                double followDistance = attackingInFlight ? 1.65D : 3.0D - rush * 0.65D;
-                double heightOffset = attackingInFlight ? 1.35D : 2.4D;
+                double followDistance = hasCombatTarget ? 1.65D : 3.0D - rush * 0.65D;
+                double heightOffset = hasCombatTarget ? 1.35D : 2.4D;
                 Vec3 destination = new Vec3(
                         flightTarget.getX() - look.x * followDistance,
                         flightTarget.getY() + heightOffset + hoverBob,
                         flightTarget.getZ() - look.z * followDistance);
                 Vec3 offset = destination.subtract(position());
-                double steering = attackingInFlight ? 0.095D : 0.075D + rush * 0.055D;
+                double steering = attackingInFlight ? 0.095D
+                        : hasCombatTarget ? 0.085D : 0.075D + rush * 0.055D;
                 Vec3 velocity = offset.scale(steering)
                         .subtract(getDeltaMovement().scale(0.18D));
                 double speed = velocity.length();
                 double maxSpeed = attackingInFlight
                         ? 0.92D + rush * 0.48D
+                        : hasCombatTarget ? 0.78D + rush * 0.35D
                         : (hovering ? 0.30D + rush * 0.35D : 0.48D + rush * 0.82D);
                 if (speed > maxSpeed) velocity = velocity.scale(maxSpeed / speed);
                 move(MoverType.SELF, velocity);
                 setDeltaMovement(Vec3.ZERO);
                 if (velocity.horizontalDistanceSqr() > 0.0004D) {
                     float targetYaw = (float)(Mth.atan2(-velocity.x, velocity.z) * (180.0D / Math.PI));
-                    setYRot(Mth.rotLerp(attackingInFlight ? 0.28F : 0.18F,
+                    setYRot(Mth.rotLerp(attackingInFlight ? 0.28F
+                            : hasCombatTarget ? 0.22F : 0.18F,
                             getYRot(), targetYaw));
                     yRotO = getYRot();
                 }
                 float targetPitch = (float)(-Mth.atan2(velocity.y,
                         Math.max(0.001D, velocity.horizontalDistance())) * (180.0D / Math.PI));
-                setXRot(Mth.rotLerp(attackingInFlight ? 0.20F : 0.12F,
+                setXRot(Mth.rotLerp(attackingInFlight ? 0.20F
+                        : hasCombatTarget ? 0.16F : 0.12F,
                         getXRot(), targetPitch));
                 xRotO = getXRot();
             } else {
