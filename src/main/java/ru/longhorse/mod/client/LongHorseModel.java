@@ -636,6 +636,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 12 -> prep * 2.8F - hit * 5.2F + recover * 1.4F;
             case 13 -> prep * 1.6F - hit * 2.2F + recover * 0.5F;
             case 14 -> -prep * 0.55F + hit * 0.25F - recover * 0.10F;
+            case 18 -> prep * 1.25F - hit * 3.10F + recover * 1.45F;
             default -> 0.0F;
         };
     }
@@ -656,6 +657,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 12 -> prep * 0.92F - hit * 1.72F + recover * 0.24F;
             case 13 -> -prep * 0.42F + hit * 0.58F - recover * 0.12F;
             case 14 -> -prep * 0.18F + hit * 0.10F;
+            case 18 -> -prep * 0.52F + hit * 1.38F - recover * 0.24F;
             default -> 0.0F;
         };
     }
@@ -674,6 +676,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 12 -> side * (prep * 0.62F - hit * 0.98F + recover * 0.26F);
             case 13 -> side * (prep * 0.28F + hit * 0.48F - recover * 0.10F);
             case 14 -> side * (prep * 0.08F - hit * 0.06F);
+            case 18 -> side * (prep * 0.28F - hit * 0.72F + recover * 0.18F);
             default -> 0.0F;
         };
     }
@@ -691,6 +694,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 12 -> side * (prep * 0.28F + hit * 0.92F - recover * 0.18F);
             case 13 -> side * (prep * 0.16F + hit * 0.38F - recover * 0.08F);
             case 14 -> side * (prep * 0.04F - hit * 0.03F);
+            case 18 -> side * (prep * 0.22F + hit * 0.82F - recover * 0.16F);
             default -> 0.0F;
         };
     }
@@ -720,6 +724,13 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 float extension = smoothstep((hit - 0.02F) / 0.22F)
                         * (1.0F - smoothstep((hit - 0.72F) / 0.22F));
                 yield -extension * 1.28F * (1.0F - progress * 0.04F);
+            }
+            case 18 -> {
+                // The distant end closes into a tightening loop around the victim.
+                float distal = smoothstep((progress - 0.60F) / 0.14F)
+                        * (1.0F - smoothstep((progress - 0.995F) / 0.012F));
+                yield distal * (prep * 0.62F + hit * 1.42F - recover * 0.88F)
+                        + traveling * distal * (prep * 0.20F + hit * 0.48F);
             }
             case 15 -> {
                 float lift = smoothstep((hit - 0.04F) / 0.55F);
@@ -804,6 +815,13 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float impact = smoothstep((attack - 0.25F) / 0.18F)
                 * (1.0F - smoothstep((attack - 0.57F) / 0.18F));
         float recovery = smoothstep((attack - 0.55F) / 0.45F);
+        if (attackType == 18) {
+            // Dedicated long-form timing: reach, coil, lift, release and recovery.
+            anticipation = smoothstep(attack / 0.22F);
+            impact = smoothstep((attack - 0.735F) / 0.115F)
+                    * (1.0F - smoothstep((attack - 0.91F) / 0.055F));
+            recovery = smoothstep((attack - 0.885F) / 0.105F);
+        }
         float attackPulse = (float)Math.sin(attack * Math.PI);
         // Slow, weighty breathing; walking slightly raises the breathing rate.
         float breathRate = 0.075F + movement * 0.035F;
@@ -1253,6 +1271,46 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 // traveling wave, like several loops cinching around a torso.
                 float cinchWave = (float)Math.sin(progress * 34.0F - attack * 18.0F);
                 targetY += constrict * coilRegion * cinchWave * 0.22F;
+            }
+
+            if (attackType == 18) {
+                // The lunge travels from the skull toward the far end of the chain.
+                // Each successive section straightens a moment after the previous one.
+                float reach = smoothstep((attack - 0.015F) / 0.045F)
+                        * (1.0F - smoothstep((attack - 0.235F) / 0.075F));
+                float reachFront = smoothstep((attack * 4.45F - progress + 0.23F) / 0.28F);
+                float distal = smoothstep((progress - 0.57F) / 0.13F)
+                        * (1.0F - smoothstep((progress - 0.995F) / 0.012F));
+                float wrap = smoothstep((attack - 0.105F) / 0.13F)
+                        * (1.0F - smoothstep((attack - 0.705F) / 0.12F));
+                float lift = smoothstep((attack - 0.265F) / 0.43F)
+                        * (1.0F - smoothstep((attack - 0.705F) / 0.075F));
+                float tighten = smoothstep((attack - 0.625F) / 0.095F)
+                        * (1.0F - smoothstep((attack - 0.765F) / 0.06F));
+                float dive = smoothstep((attack - 0.745F) / 0.12F)
+                        * (1.0F - smoothstep((attack - 0.895F) / 0.06F));
+                float recoveryWave = smoothstep((attack - 0.875F) / 0.11F);
+                float coilPhase = progress * 62.0F - attack * 34.0F;
+                float coilWave = (float)Math.sin(coilPhase);
+                float spiralWave = (float)Math.cos(coilPhase * 0.82F);
+
+                // A moving extension wave pushes the tip outward, then the end
+                // coils around the captive while the proximal neck follows through.
+                targetX = lerp(targetX, -0.92F, reach * reachFront * 0.92F);
+                targetY = lerp(targetY, 0.0F, reach * reachFront * 0.78F);
+                targetZ += reach * reachFront * coilWave * 0.12F;
+                targetX += distal * (wrap * (0.72F + coilWave * 0.24F)
+                        + lift * 0.34F + tighten * 0.54F - dive * 1.62F
+                        + recoveryWave * 0.18F);
+                targetY += distal * (wrap * coilWave * 0.54F
+                        + lift * spiralWave * 0.28F + tighten * coilWave * 0.22F);
+                targetZ += distal * (wrap * spiralWave * 0.78F
+                        + lift * coilWave * 0.34F + tighten * spiralWave * 0.32F
+                        - dive * coilWave * 0.42F);
+                // The descending snap travels backward along the neck like a whip.
+                float slamFront = smoothstep((progress - (1.0F - dive * 1.12F)) / 0.18F);
+                targetX -= slamFront * dive * 0.82F;
+                targetZ += slamFront * dive * (float)Math.sin(progress * 28.0F - attack * 46.0F) * 0.24F;
             }
 
             // A damped spring lets the skull lead while the vertebrae follow
