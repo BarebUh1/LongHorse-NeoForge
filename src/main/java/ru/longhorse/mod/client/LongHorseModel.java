@@ -847,9 +847,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             if (attackType == 12) {
                 float wrapActive = smoothstep((attack - 0.03F) / 0.18F)
                         * (1.0F - smoothstep((attack - 0.58F) / 0.18F));
-                float wrapRegion = smoothstep(progress / 0.003F)
-                        * (1.0F - smoothstep((progress - 0.040F) / 0.018F));
-                float wrapPhase = (progress / 0.040F) * (float)Math.PI * 6.0F
+                float wrapRegion = smoothstep(progress / 0.0004F)
+                        * (1.0F - smoothstep((progress - 0.006F) / 0.0025F));
+                float wrapPhase = (progress / 0.006F) * (float)Math.PI * 6.0F
                         - attack * (float)Math.PI * 7.0F;
                 float wrapAmount = wrapActive * wrapRegion * 0.82F;
                 targetX += (float)Math.cos(wrapPhase) * wrapAmount;
