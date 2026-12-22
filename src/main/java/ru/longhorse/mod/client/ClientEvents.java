@@ -2,6 +2,8 @@ package ru.longhorse.mod.client;
 
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -29,6 +31,20 @@ public final class ClientEvents {
     public static class LongHorseRenderer extends MobRenderer<LongHorseEntity, LongHorseModel> {
         public LongHorseRenderer(EntityRendererProvider.Context context) {
             super(context, new LongHorseModel(context.bakeLayer(LongHorseModel.LAYER)), 0.0F);
+            addLayer(new RenderLayer<LongHorseEntity, LongHorseModel>(this) {
+                @Override
+                public void render(com.mojang.blaze3d.vertex.PoseStack poseStack,
+                                   net.minecraft.client.renderer.MultiBufferSource buffer,
+                                   int packedLight, LongHorseEntity entity,
+                                   float limbSwing, float limbSwingAmount,
+                                   float partialTick, float ageInTicks,
+                                   float netHeadYaw, float headPitch) {
+                    getParentModel().renderRageGlow(poseStack,
+                            buffer.getBuffer(RenderType.eyes(TEXTURE)),
+                            net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,
+                            entity.getRageBlend());
+                }
+            });
         }
 
         @Override
