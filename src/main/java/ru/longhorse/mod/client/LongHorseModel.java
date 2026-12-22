@@ -248,7 +248,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             float x = -1.55F + i * 1.03F;
             float length = 6.8F + (i % 2) * 1.6F;
             skullMane.addOrReplaceChild("skull_lock_" + i,
-                    CubeListBuilder.create().texOffs(160, 96)
+                    CubeListBuilder.create().texOffs(84, 36)
                             .addBox(-0.34F, 0.0F, -0.24F, 0.68F, length, 0.48F,
                                     new CubeDeformation(0.08F)),
                     PartPose.offset(x, -4.25F, -5.3F));
@@ -353,10 +353,10 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                             PartPose.offset(0.0F, 0.0F, -depth / 2.0F - 0.28F));
                     for (int lock = 0; lock < MANE_LOCKS; lock++) {
                         float spread = (lock - 1) * 0.82F;
-                        float length = 68.0F + lock * 5.0F + ((station + lock) % 3) * 2.0F;
+                        float length = 56.0F + lock * 2.0F + ((station + lock) % 3) * 1.5F;
                         float thickness = lock == 1 ? 0.92F : 0.66F;
                         maneRoot.addOrReplaceChild("lock_" + lock,
-                                CubeListBuilder.create().texOffs(160, 0)
+                                CubeListBuilder.create().texOffs(108, 54)
                                         .addBox(-thickness / 2.0F, 0.0F, -0.22F,
                                                 thickness, length, 0.44F,
                                                 new CubeDeformation(0.06F)),
@@ -368,7 +368,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             parent = segment;
         }
 
-        return LayerDefinition.create(mesh, 256, 256);
+        return LayerDefinition.create(mesh, 128, 128);
     }
 
 
