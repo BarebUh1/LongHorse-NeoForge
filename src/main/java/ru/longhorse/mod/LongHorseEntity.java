@@ -46,6 +46,7 @@ public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> ATTACK_TICKS = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> GRABBED_TARGET_ID = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> THREAT_TARGET_ID = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> RAGE_BLEND = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
     private static final int ATTACK_ANIMATION_LENGTH = 48;
     private int threatMessageCooldown = 0;
     private int rageTicks = 0;
@@ -55,6 +56,10 @@ public class LongHorseEntity extends PathfinderMob {
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
         setNoGravity(false);
+    }
+
+    public float getRageBlend() {
+        return entityData.get(RAGE_BLEND);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -78,6 +83,7 @@ public class LongHorseEntity extends PathfinderMob {
         builder.define(ATTACK_TICKS, 0);
         builder.define(GRABBED_TARGET_ID, -1);
         builder.define(THREAT_TARGET_ID, -1);
+        builder.define(RAGE_BLEND, 0.0F);
     }
 
     @Override
@@ -139,12 +145,19 @@ public class LongHorseEntity extends PathfinderMob {
         entityData.set(FLIGHT_BLEND, nextBlend);
 
         if (threatMessageCooldown > 0) threatMessageCooldown--;
+        float rageBlend = getRageBlend();
+        if (isAggressive()) {
+            entityData.set(RAGE_BLEND, Math.min(1.0F, rageBlend + 0.12F));
+        } else if (rageBlend > 0.0F) {
+            entityData.set(RAGE_BLEND, Math.max(0.0F, rageBlend - (1.0F / 60.0F)));
+        }
         if (rageTicks > 0) {
             rageTicks--;
             if (rageTicks == 0 && isAggressive()) {
                 setAggressive(false);
                 setTarget(null);
                 entityData.set(THREAT_TARGET_ID, -1);
+                playSound(SoundEvents.WARDEN_ROAR, 2.8F, 0.62F);
                 getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.38D);
                 net.minecraft.network.chat.Component ended =
                         net.minecraft.network.chat.Component.literal(
@@ -304,6 +317,7 @@ public class LongHorseEntity extends PathfinderMob {
         setTarget(attacker);
         setAggressive(true);
         rageTicks = 20 * 30;
+        entityData.set(RAGE_BLEND, 1.0F);
         entityData.set(THREAT_TARGET_ID, attacker.getId());
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.82D);
         getNavigation().moveTo(attacker, 2.05D);
