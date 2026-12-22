@@ -594,6 +594,7 @@ public class LongHorseEntity extends PathfinderMob {
             entityData.set(GRABBED_TARGET_ID, grabsTarget ? target.getId() : -1);
             if (grabsTarget) {
                 rememberGrabbedTarget(livingTarget);
+                if (next == 18) farEndSlamCooldown = 360;
             }
         }
         return hit;
@@ -611,8 +612,7 @@ public class LongHorseEntity extends PathfinderMob {
         grabbedTargetCenterZ = victim.getZ();
         grabbedTargetGroundY = findGroundY(victim.getX(), victim.getY(), victim.getZ());
         grabbedTargetLiftBaseY = Math.max(grabbedTargetGroundY + 1.0D, victim.getY());
-        grabbedTargetSlamHeight = Math.max(grabbedTargetGroundY + 100.0D,
-                grabbedTargetLiftBaseY + 30.0D);
+        grabbedTargetSlamHeight = grabbedTargetGroundY + 100.0D;
         farEndSlamImpacted = false;
     }
 
