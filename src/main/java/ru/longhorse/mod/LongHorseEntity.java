@@ -75,7 +75,7 @@ public class LongHorseEntity extends PathfinderMob {
 
     @Override
     protected void registerGoals() {
-        this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.25D, true));
+        this.goalSelector.addGoal(1, new LongHorseMeleeGoal(this, 1.45D, true));
         this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 1.0D));
         this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 16.0F));
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
@@ -214,6 +214,38 @@ public class LongHorseEntity extends PathfinderMob {
         }
     }
 
+    /**
+     * Long Horse's visible skull can strike farther than its compact navigation
+     * anchor. Keep vanilla pathfinding and cooldowns, but use an extended reach.
+     */
+    private static final class LongHorseMeleeGoal extends MeleeAttackGoal {
+        private final LongHorseEntity horse;
+
+        private LongHorseMeleeGoal(LongHorseEntity horse, double speed, boolean followingTargetEvenIfNotSeen) {
+            super(horse, speed, followingTargetEvenIfNotSeen);
+            this.horse = horse;
+        }
+
+        @Override
+        public boolean canUse() {
+            LivingEntity target = horse.getTarget();
+            return !horse.isFlying() && !horse.isStaying()
+                    && target != null && target.isAlive() && super.canUse();
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            LivingEntity target = horse.getTarget();
+            return !horse.isFlying() && !horse.isStaying()
+                    && target != null && target.isAlive() && super.canContinueToUse();
+        }
+
+        @Override
+        protected double getAttackReachSqr(LivingEntity target) {
+            return Math.max(super.getAttackReachSqr(target), 25.0D);
+        }
+    }
+
     @Override
     public boolean hurt(DamageSource source, float amount) {
         boolean damaged = super.hurt(source, amount);
@@ -250,7 +282,10 @@ public class LongHorseEntity extends PathfinderMob {
 
     @Override
     public boolean doHurtTarget(Entity target) {
-        boolean hit = super.doHurtTarget(target);
+        if (!(target instanceof LivingEntity livingTarget) || !livingTarget.isAlive()) {
+            return false;
+        }
+        boolean hit = super.doHurtTarget(livingTarget);
         if (hit && !level().isClientSide) {
             // Eight basic strikes, a chained combo, a neck grab, or an aerial throw.
             int roll = random.nextInt(100);
