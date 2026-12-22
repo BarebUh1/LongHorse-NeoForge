@@ -308,24 +308,74 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 .addBox(-0.30F, -0.22F, -0.12F, 0.60F, 0.44F, 0.30F),
                 PartPose.offset(0.38F, 0.08F, -65.8F));
 
-        // Two visible rows of ivory upper teeth run along the full extended muzzle.
-        // The lower jaw remains absent; alternating long canines break up the even arcade.
+        // Two uneven rows of worn ivory teeth. Individual proportions and angles
+        // vary so the arcade looks organic rather than mechanically repeated.
         PartDefinition upperTeeth = head.addOrReplaceChild("upper_teeth",
                 CubeListBuilder.create(), PartPose.offset(0.0F, 0.88F, -13.2F));
         for (int row = 0; row < 2; row++) {
             for (int tooth = 0; tooth < 22; tooth++) {
-                float x = row == 0 ? -0.72F : 0.08F;
-                float z = -5.0F - tooth * 2.35F;
-                boolean canine = tooth == 2 || tooth == 19;
-                float height = canine ? 2.35F : 1.45F;
-                float width = canine ? 0.72F : 0.52F;
+                float sideOffset = row == 0 ? -0.72F : 0.08F;
+                float irregular = (float)Math.sin(tooth * 2.17F + row * 1.4F);
+                float x = sideOffset + irregular * 0.10F;
+                float z = -5.0F - tooth * 2.35F
+                        + (float)Math.sin(tooth * 1.73F + row) * 0.20F;
+                boolean fang = tooth == 2 || tooth == 19;
+                boolean broken = tooth == 6 || tooth == 13 || (row == 1 && tooth == 16);
+                float height = fang ? 2.45F + Math.abs(irregular) * 0.35F
+                        : broken ? 0.72F + Math.abs(irregular) * 0.24F
+                        : 1.15F + (irregular + 1.0F) * 0.38F;
+                float width = fang ? 0.68F : 0.38F + (1.0F - Math.abs(irregular)) * 0.16F;
+                float depth = 0.54F + (float)Math.sin(tooth * 1.31F) * 0.10F;
+                float tilt = irregular * 0.13F + (broken ? 0.09F : 0.0F);
                 upperTeeth.addOrReplaceChild("tooth_" + row + "_" + tooth,
                         CubeListBuilder.create().texOffs(32, 100)
-                                .addBox(x, 0.0F, z, width, height, 0.72F,
+                                .addBox(-width * 0.5F, 0.0F, z, width, height, depth,
                                         new CubeDeformation(0.025F)),
-                        PartPose.ZERO);
+                        PartPose.offsetAndRotation(x + width * 0.5F, 0.0F, 0.0F,
+                                0.0F, 0.0F, tilt));
             }
         }
+
+        // Fine dark fracture grooves and chipped edges. They sit flush against
+        // the bone silhouette and use the dark socket region of the atlas as
+        // a restrained shadow tone, keeping the damage readable at a distance.
+        PartDefinition skullDamage = head.addOrReplaceChild("skull_damage",
+                CubeListBuilder.create(), PartPose.ZERO);
+        skullDamage.addOrReplaceChild("brow_fracture_left", CubeListBuilder.create()
+                        .texOffs(0, 100).addBox(-0.035F, -0.035F, -0.02F,
+                                0.07F, 0.07F, 2.35F),
+                PartPose.offsetAndRotation(-3.82F, -3.25F, -4.25F, 0.0F, 0.0F, -0.42F));
+        skullDamage.addOrReplaceChild("brow_fracture_right", CubeListBuilder.create()
+                        .texOffs(0, 100).addBox(-0.035F, -0.035F, -0.02F,
+                                0.07F, 0.07F, 1.85F),
+                PartPose.offsetAndRotation(3.76F, -3.18F, -3.55F, 0.0F, 0.0F, 0.48F));
+        skullDamage.addOrReplaceChild("cheek_crack_left", CubeListBuilder.create()
+                        .texOffs(0, 100).addBox(-0.035F, -0.035F, -0.02F,
+                                0.07F, 0.07F, 2.65F),
+                PartPose.offsetAndRotation(-4.52F, 0.55F, -4.75F, 0.18F, 0.0F, 0.32F));
+        skullDamage.addOrReplaceChild("cheek_crack_right", CubeListBuilder.create()
+                        .texOffs(0, 100).addBox(-0.035F, -0.035F, -0.02F,
+                                0.07F, 0.07F, 2.10F),
+                PartPose.offsetAndRotation(4.40F, 0.72F, -4.10F, -0.14F, 0.0F, -0.38F));
+
+        PartDefinition muzzleDamage = head.addOrReplaceChild("muzzle_damage",
+                CubeListBuilder.create(), PartPose.ZERO);
+        muzzleDamage.addOrReplaceChild("muzzle_split_left", CubeListBuilder.create()
+                        .texOffs(0, 100).addBox(-0.035F, -0.035F, -0.02F,
+                                0.07F, 0.07F, 2.15F),
+                PartPose.offsetAndRotation(-1.04F, -0.48F, -22.5F, 0.08F, 0.0F, -0.24F));
+        muzzleDamage.addOrReplaceChild("muzzle_split_right", CubeListBuilder.create()
+                        .texOffs(0, 100).addBox(-0.035F, -0.035F, -0.02F,
+                                0.07F, 0.07F, 2.85F),
+                PartPose.offsetAndRotation(1.02F, -0.42F, -39.5F, -0.10F, 0.0F, 0.30F));
+        muzzleDamage.addOrReplaceChild("muzzle_chip_left", CubeListBuilder.create()
+                        .texOffs(0, 100).addBox(-0.14F, -0.045F, -0.02F,
+                                0.28F, 0.09F, 0.48F),
+                PartPose.offsetAndRotation(-1.12F, -0.16F, -51.0F, 0.0F, 0.0F, 0.18F));
+        muzzleDamage.addOrReplaceChild("muzzle_chip_right", CubeListBuilder.create()
+                        .texOffs(0, 100).addBox(-0.12F, -0.045F, -0.02F,
+                                0.24F, 0.09F, 0.36F),
+                PartPose.offsetAndRotation(1.10F, -0.12F, -57.0F, 0.0F, 0.0F, -0.22F));
 
         // Independent neck pivot: positioned behind the skull but parented to
         // the body root, so head rotation never carries the long neck with it.
