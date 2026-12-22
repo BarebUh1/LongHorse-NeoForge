@@ -470,6 +470,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 11 -> prep * 2.2F - hit * 4.2F + recover * 1.0F;
             case 12 -> prep * 2.8F - hit * 5.2F + recover * 1.4F;
             case 13 -> prep * 1.6F - hit * 2.2F + recover * 0.5F;
+            case 14 -> -prep * 0.55F + hit * 0.25F - recover * 0.10F;
             default -> 0.0F;
         };
     }
@@ -489,6 +490,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 11 -> -prep * 0.82F + hit * 1.42F - recover * 0.30F;
             case 12 -> prep * 0.92F - hit * 1.72F + recover * 0.24F;
             case 13 -> -prep * 0.42F + hit * 0.58F - recover * 0.12F;
+            case 14 -> -prep * 0.18F + hit * 0.10F;
             default -> 0.0F;
         };
     }
@@ -506,6 +508,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 11 -> side * (prep * 0.32F - hit * 0.48F);
             case 12 -> side * (prep * 0.62F - hit * 0.98F + recover * 0.26F);
             case 13 -> side * (prep * 0.28F + hit * 0.48F - recover * 0.10F);
+            case 14 -> side * (prep * 0.08F - hit * 0.06F);
             default -> 0.0F;
         };
     }
@@ -522,6 +525,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 11 -> side * (prep * 0.12F + hit * 0.62F);
             case 12 -> side * (prep * 0.28F + hit * 0.92F - recover * 0.18F);
             case 13 -> side * (prep * 0.16F + hit * 0.38F - recover * 0.08F);
+            case 14 -> side * (prep * 0.04F - hit * 0.03F);
             default -> 0.0F;
         };
     }
@@ -546,6 +550,12 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 11 -> front * (-prep * 0.42F + hit * 1.22F) + middle * hit * 0.38F;
             case 12 -> front * (-prep * 0.72F + hit * 1.30F)
                     + traveling * (prep * 0.46F + hit * 0.62F) * (1.0F - progress * 0.55F);
+            case 14 -> {
+                // A violent extension straightens every joint into one long thrust.
+                float extension = smoothstep((hit - 0.02F) / 0.22F)
+                        * (1.0F - smoothstep((hit - 0.72F) / 0.22F));
+                yield -extension * 1.28F * (1.0F - progress * 0.04F);
+            }
             case 13 -> {
                 // Keep the first 18% of the chain low and almost still.
                 // The remaining segments form successive tightening loops
@@ -872,6 +882,14 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 float wrapAmount = wrapActive * wrapRegion * 0.82F;
                 targetX += (float)Math.cos(wrapPhase) * wrapAmount;
                 targetZ += (float)Math.sin(wrapPhase) * wrapAmount;
+            }
+            if (attackType == 14) {
+                float extension = smoothstep((attack - 0.03F) / 0.20F)
+                        * (1.0F - smoothstep((attack - 0.70F) / 0.22F));
+                // All segments align into a nearly straight, spear-like neck.
+                targetX = lerp(targetX, -(float)Math.PI * 0.5F, extension);
+                targetY = lerp(targetY, 0.0F, extension);
+                targetZ = lerp(targetZ, 0.0F, extension);
             }
             if (attackType == 13) {
                 float coilActive = smoothstep((attack - 0.02F) / 0.18F)
