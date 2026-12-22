@@ -703,17 +703,24 @@ public class LongHorseEntity extends PathfinderMob {
                 victim.setYRot(grabbedTargetOriginalYaw + (float)Math.sin(angle) * 22.0F);
                 victim.setXRot(grabbedTargetOriginalPitch + (float)Math.cos(angle * 0.7D) * 12.0F);
             } else {
-                // Orbit the victim in a descending spiral, then release gently.
+                // Long Horse itself circles the captive in a descending spiral.
                 double progress = Mth.clamp(elapsed / 35.0D, 0.0D, 1.0D);
                 double angle = elapsed * 0.48D;
-                double radius = 2.3D - progress * 1.45D;
-                double height = 2.6D + Math.sin(angle * 0.5D) * 0.65D
-                        - progress * 1.0D;
-                victim.setPos(getX() + right.x * Math.cos(angle) * radius
-                                + forward.x * 0.8D,
-                        getY() + height,
-                        getZ() + right.z * Math.cos(angle) * radius
-                                + forward.z * 0.8D);
+                double radius = 4.2D - progress * 2.1D;
+                double orbitY = 1.8D + Math.sin(angle * 0.5D) * 0.55D;
+                setPos(victim.getX() + Math.cos(angle) * radius,
+                        victim.getY() + orbitY,
+                        victim.getZ() + Math.sin(angle) * radius);
+                float orbitYaw = (float)(Mth.atan2(-Math.cos(angle), Math.sin(angle))
+                        * (180.0D / Math.PI));
+                setYRot(orbitYaw);
+                yRotO = orbitYaw;
+                forward = getLookAngle();
+                right = new Vec3(-forward.z, 0.0D, forward.x);
+                double victimHeight = 1.2D + Math.sin(angle * 0.5D) * 0.45D;
+                victim.setPos(getX() + forward.x * 1.1D + right.x * 0.55D,
+                        getY() + victimHeight,
+                        getZ() + forward.z * 1.1D + right.z * 0.55D);
                 victim.setYRot(grabbedTargetOriginalYaw + (float)(angle * 24.0D));
                 victim.setXRot(grabbedTargetOriginalPitch + (float)Math.sin(angle) * 18.0F);
             }
