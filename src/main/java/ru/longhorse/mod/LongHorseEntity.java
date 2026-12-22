@@ -456,7 +456,8 @@ public class LongHorseEntity extends PathfinderMob {
         }
 
         // A player who harms Long Horse becomes its hostile target.
-        setFlying(false);
+        // Preserve flight: an airborne creature must be able to retaliate
+        // without dropping to the ground before its aerial attack can start.
         setFollowing(false);
         setStaying(false);
         setGuarding(false);
