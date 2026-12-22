@@ -47,10 +47,12 @@ public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> GRABBED_TARGET_ID = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> THREAT_TARGET_ID = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> RAGE_BLEND = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Boolean> BONE_REPAIRING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final int ATTACK_ANIMATION_LENGTH = 48;
     private int threatMessageCooldown = 0;
     private int rageTicks = 0;
     private int lungeCooldown = 0;
+    private int ticksSinceDamage = 1000;
     private boolean grabbedTargetHadNoGravity;
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
@@ -60,6 +62,10 @@ public class LongHorseEntity extends PathfinderMob {
 
     public float getRageBlend() {
         return entityData.get(RAGE_BLEND);
+    }
+
+    public boolean isBoneRepairing() {
+        return entityData.get(BONE_REPAIRING);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -84,6 +90,7 @@ public class LongHorseEntity extends PathfinderMob {
         builder.define(GRABBED_TARGET_ID, -1);
         builder.define(THREAT_TARGET_ID, -1);
         builder.define(RAGE_BLEND, 0.0F);
+        builder.define(BONE_REPAIRING, false);
     }
 
     @Override
@@ -101,6 +108,41 @@ public class LongHorseEntity extends PathfinderMob {
         setNoGravity(isFlying());
         super.tick();
         if (level().isClientSide) {
+            // Rage makes the fracture lines appear to glow from within. Red-hot
+            // sparks rise around the skull and upper neck while the rage blend fades.
+            if (getRageBlend() > 0.08F && tickCount % 2 == 0) {
+                DustParticleOptions crackGlow = new DustParticleOptions(
+                        new Vector3f(1.0F, 0.075F, 0.018F), 0.78F + getRageBlend() * 0.55F);
+                for (int i = 0; i < 4; i++) {
+                    double y = getY() + 1.35D + random.nextDouble() * 2.0D;
+                    double x = getX() + (random.nextDouble() - 0.5D) * 1.15D;
+                    double z = getZ() + (random.nextDouble() - 0.5D) * 1.15D;
+                    level().addParticle(crackGlow, x, y, z,
+                            (random.nextDouble() - 0.5D) * 0.012D,
+                            0.012D + random.nextDouble() * 0.018D,
+                            (random.nextDouble() - 0.5D) * 0.012D);
+                }
+                if (random.nextFloat() < 0.32F) {
+                    level().addParticle(ParticleTypes.FLAME,
+                            getX() + (random.nextDouble() - 0.5D) * 0.8D,
+                            getY() + 2.0D + random.nextDouble() * 1.1D,
+                            getZ() + (random.nextDouble() - 0.5D) * 0.8D,
+                            0.0D, 0.012D, 0.0D);
+                }
+            }
+            // Small pale-gold particles trace the bone edges as the creature
+            // slowly knits damaged sections back together.
+            if (entityData.get(BONE_REPAIRING) && tickCount % 3 == 0) {
+                for (int i = 0; i < 3; i++) {
+                    level().addParticle(ParticleTypes.END_ROD,
+                            getX() + (random.nextDouble() - 0.5D) * 1.2D,
+                            getY() + 1.0D + random.nextDouble() * 2.8D,
+                            getZ() + (random.nextDouble() - 0.5D) * 1.2D,
+                            (random.nextDouble() - 0.5D) * 0.008D,
+                            0.012D + random.nextDouble() * 0.018D,
+                            (random.nextDouble() - 0.5D) * 0.008D);
+                }
+            }
             if (getThreatTargetId() >= 0 && tickCount % 2 == 0) {
                 DustParticleOptions rageDust = new DustParticleOptions(new Vector3f(0.78F, 0.015F, 0.025F), 1.15F);
                 for (int i = 0; i < 5; i++) {
@@ -143,6 +185,18 @@ public class LongHorseEntity extends PathfinderMob {
         float nextBlend = isFlying() ? Math.min(1.0F, blend + 0.045F)
                 : Math.max(0.0F, blend - 0.035F);
         entityData.set(FLIGHT_BLEND, nextBlend);
+
+        // Bone restoration begins after a short quiet period. Health returns
+        // in small increments, with a synchronized visual repair state.
+        ticksSinceDamage++;
+        boolean repairing = ticksSinceDamage >= 100 && getHealth() < getMaxHealth();
+        entityData.set(BONE_REPAIRING, repairing);
+        if (repairing && tickCount % 20 == 0) {
+            heal(Math.min(0.5F, getMaxHealth() - getHealth()));
+        }
+        if (getHealth() >= getMaxHealth()) {
+            entityData.set(BONE_REPAIRING, false);
+        }
 
         if (threatMessageCooldown > 0) threatMessageCooldown--;
         float rageBlend = getRageBlend();
@@ -304,9 +358,13 @@ public class LongHorseEntity extends PathfinderMob {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         boolean damaged = super.hurt(source, amount);
-        if (!damaged || level().isClientSide || !(source.getEntity() instanceof Player attacker)
-                 ) {
-            return damaged;
+        if (!damaged) return false;
+        if (!level().isClientSide) {
+            ticksSinceDamage = 0;
+            entityData.set(BONE_REPAIRING, false);
+        }
+        if (level().isClientSide || !(source.getEntity() instanceof Player attacker)) {
+            return true;
         }
 
         // A player who harms Long Horse becomes its hostile target.
