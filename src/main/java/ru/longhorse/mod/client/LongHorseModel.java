@@ -1086,6 +1086,24 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     ageInTicks / (timeScale * 0.69F), seed ^ 0x2468ACE0) * (0.12F + chase * 0.10F)
                     + chase * (float)Math.sin(ageInTicks * 0.091F + progress * 15.0F) * 0.075F;
 
+            // In flight the chain streamlines into a long, mostly extended arc.
+            // Keep 38% of its natural bends, rather than locking every joint
+            // into a perfectly straight line. The eased flight blend makes
+            // take-off and landing transitions gradual.
+            float flightStraighten = smoothstep(flight) * 0.62F;
+            float streamlinedX = lerp(0.0F, -(float)Math.PI * 0.5F, skullApproachBlend);
+            targetX = lerp(targetX, streamlinedX, flightStraighten);
+            targetY = lerp(targetY, 0.0F, flightStraighten);
+            targetZ = lerp(targetZ, 0.0F, flightStraighten);
+
+            // A restrained aerodynamic S-curve remains visible during flight.
+            // The curve grows slightly during a fast pursuit without restoring
+            // the exaggerated idle bends.
+            float flightArc = flight * (0.022F + rush * 0.018F) * waveMask;
+            targetY += (float)Math.sin(time * 1.15F - progress * 4.2F) * flightArc;
+            targetZ += (float)Math.cos(time * 1.35F - progress * 5.0F)
+                    * flightArc * 1.25F;
+
             // Rage motion: travelling whip snaps, irregular spirals and upper-neck aiming.
             float rageTime = ageInTicks * (0.19F + movement * 0.06F);
             float upperAim = smoothstep((progress - 0.30F) / 0.48F) * chase;
