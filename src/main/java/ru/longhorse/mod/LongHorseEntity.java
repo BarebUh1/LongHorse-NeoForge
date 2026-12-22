@@ -415,10 +415,13 @@ public class LongHorseEntity extends PathfinderMob {
             // Eight basic strikes, a chained combo, a neck grab, or an aerial throw.
             int roll = random.nextInt(100);
             boolean huntingPlayer = getTarget() instanceof Player && isAggressive();
+            // Make the signature neck-wrap lift a frequent, unmistakable move
+            // instead of a rare 10% roll that players may almost never see.
             int next = huntingPlayer
-                    ? (roll < 42 ? 9 : roll < 62 ? 10 : roll < 78 ? 11 : roll < 90 ? 12 : 13)
-                    : (roll < 40 ? 1 + random.nextInt(8)
-                        : roll < 60 ? 9 : roll < 74 ? 10 : roll < 86 ? 11 : roll < 94 ? 12 : 13);
+                    ? (roll < 32 ? 13 : roll < 52 ? 9 : roll < 68 ? 10
+                        : roll < 82 ? 11 : 12)
+                    : (roll < 30 ? 13 : roll < 48 ? 1 + random.nextInt(8)
+                        : roll < 65 ? 9 : roll < 78 ? 10 : roll < 90 ? 11 : 12);
             if (next == getAttackType()) next = next >= 11 ? 1 : next + 1;
             entityData.set(ATTACK_TYPE, next);
             entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_LENGTH);
