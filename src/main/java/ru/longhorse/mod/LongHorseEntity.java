@@ -1537,7 +1537,7 @@ public class LongHorseEntity extends PathfinderMob {
 
             float totalX = targetX + rootX;
             float totalZ = targetZ + rootZ;
-            float totalYaw = renderYaw + targetY + rootY;
+            double totalYaw = renderYaw + targetY + rootY;
 
             // Transform the model's upward local axis into world space.
             double localX = Math.sin(totalZ) * Math.cos(totalX);
