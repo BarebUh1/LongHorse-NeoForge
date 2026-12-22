@@ -525,7 +525,7 @@ public class LongHorseEntity extends PathfinderMob {
         if (!isFlying() && !isStaying() && pursuitTarget != null && pursuitTarget.isAlive()
                 && getAttackTicks() == 0) {
             if (distanceToSqr(pursuitTarget) > 8.0D) {
-                if (getNavigation().isDone() || tickCount % 8 == 0) {
+                if (getNavigation().isDone() || tickCount % 20 == 0) {
                     getNavigation().moveTo(pursuitTarget, isSecondPhase() ? 1.45D : 1.20D);
                 }
             } else if (getNavigation().isInProgress()) {
@@ -864,8 +864,8 @@ public class LongHorseEntity extends PathfinderMob {
             return;
         }
 
-        victim.setPos(centerX + right.x * offsetX, y,
-                centerZ + right.z * offsetX * 0.0D + right.z * offsetZ);
+        victim.setPos(centerX + right.x * offsetX + forward.x * offsetZ, y,
+                centerZ + right.z * offsetX + forward.z * offsetZ);
         float turn = (float)(Math.sin(angle) * 20.0D);
         victim.setYRot(grabbedTargetOriginalYaw + turn);
         victim.setYBodyRot(grabbedTargetOriginalYaw + turn);
@@ -926,7 +926,6 @@ public class LongHorseEntity extends PathfinderMob {
         if (forward.lengthSqr() < 1.0E-4D) forward = new Vec3(0.0D, 0.0D, 1.0D);
         forward = forward.normalize();
         Vec3 right = new Vec3(-forward.z, 0.0D, forward.x);
-
         double centerX = grabbedTargetCenterX;
         double centerZ = grabbedTargetCenterZ;
         double groundY = grabbedTargetGroundY;
@@ -935,47 +934,73 @@ public class LongHorseEntity extends PathfinderMob {
         victim.setDeltaMovement(Vec3.ZERO);
         victim.fallDistance = 0.0F;
 
-        if (elapsed < 16) {
-            double progress = elapsed / 15.0D;
-            double angle = elapsed * 0.48D;
-            double radius = 0.72D - progress * 0.16D;
-            double lift = 0.55D + progress * 1.55D;
+        if (elapsed < 24) {
+            double progress = Mth.clamp(elapsed / 23.0D, 0.0D, 1.0D);
+            double eased = progress * progress * (3.0D - 2.0D * progress);
+            double angle = elapsed * 0.31D;
+            double radius = 0.92D - eased * 0.28D;
+            double lift = 0.55D + eased * 1.15D;
             double orbit = Math.sin(angle) * radius;
-            double forwardOffset = Math.cos(angle) * radius * 0.22D;
+            double forwardOffset = Math.cos(angle) * radius * 0.20D;
             victim.setPos(centerX + right.x * orbit + forward.x * forwardOffset,
                     groundY + lift, centerZ + right.z * orbit + forward.z * forwardOffset);
-        } else if (elapsed < 24) {
-            double angle = 7.2D + (elapsed - 16) * 0.26D;
-            double radius = 0.34D;
-            victim.setPos(centerX + right.x * Math.sin(angle) * radius,
-                    groundY + 2.10D + Math.sin(elapsed * 0.42D) * 0.08D,
-                    centerZ + right.z * Math.sin(angle) * radius);
-        } else if (elapsed < 29) {
-            double slamProgress = (elapsed - 24) / 5.0D;
-            double ease = slamProgress * slamProgress * (3.0D - 2.0D * slamProgress);
-            victim.setPos(centerX, groundY + 2.10D * (1.0D - ease), centerZ);
-        } else if (elapsed == 29) {
-            victim.setPos(centerX, groundY, centerZ);
-            victim.setOnGround(true);
-            victim.hurtMarked = true;
-            if (victim.hurt(damageSources().mobAttack(this), 48.0F)) {
-                triggerBloodRageAfterSlam(victim);
-            }
-            spawnNeckSlamEffects(centerX, groundY, centerZ);
         } else if (elapsed < 36) {
+            double tighten = Mth.clamp((elapsed - 24) / 11.0D, 0.0D, 1.0D);
+            double eased = tighten * tighten * (3.0D - 2.0D * tighten);
+            double angle = 7.2D + (elapsed - 24) * 0.18D;
+            double radius = 0.38D - eased * 0.10D;
+            victim.setPos(centerX + right.x * Math.sin(angle) * radius,
+                    groundY + 1.70D + Math.sin(angle * 0.5D) * 0.08D,
+                    centerZ + right.z * Math.sin(angle) * radius);
+        } else if (elapsed < 44) {
+            double slamProgress = Mth.clamp((elapsed - 36) / 7.0D, 0.0D, 1.0D);
+            double ease = slamProgress * slamProgress * (3.0D - 2.0D * slamProgress);
+            victim.setPos(centerX, groundY + 1.70D * (1.0D - ease), centerZ);
+        } else if (elapsed < 54) {
             victim.setPos(centerX, groundY, centerZ);
             victim.setOnGround(true);
             victim.hurtMarked = true;
         } else {
             victim.setNoGravity(grabbedTargetHadNoGravity);
             victim.setOnGround(false);
-            victim.setDeltaMovement(forward.scale(0.22D).add(0.0D, 0.08D, 0.0D));
+            victim.setDeltaMovement(forward.scale(0.18D).add(0.0D, 0.06D, 0.0D));
             victim.hurtMarked = true;
             entityData.set(GRABBED_TARGET_ID, -1);
+            return;
+        }
+
+        victim.hurtMarked = true;
+        if (elapsed == 0) {
+            playSound(SoundEvents.PHANTOM_BITE, 1.55F, 0.56F);
+        }
+        if (elapsed == 23 || elapsed == 35) {
+            playSound(SoundEvents.WARDEN_SONIC_BOOM, 1.3F, elapsed == 23 ? 0.72F : 0.58F);
+        }
+        if (elapsed < 44 && elapsed % 6 == 0 && level() instanceof ServerLevel serverLevel) {
+            double swirl = elapsed * 0.42D;
+            DustParticleOptions coilDust = new DustParticleOptions(
+                    new Vector3f(0.58F, 0.035F, 0.045F), 1.1F);
+            serverLevel.sendParticles(coilDust,
+                    centerX + Math.cos(swirl) * 0.65D, victim.getY() + 0.45D,
+                    centerZ + Math.sin(swirl) * 0.65D,
+                    5, 0.14D, 0.22D, 0.14D, 0.015D);
+            serverLevel.sendParticles(ParticleTypes.CRIT,
+                    centerX, victim.getY() + 0.55D, centerZ,
+                    3, 0.28D, 0.25D, 0.28D, 0.015D);
+        }
+        if (elapsed == 44) {
+            victim.setPos(centerX, groundY, centerZ);
+            victim.setOnGround(true);
+            victim.setXRot(grabbedTargetOriginalPitch);
+            victim.hurtMarked = true;
+            if (victim.hurt(damageSources().mobAttack(this), 48.0F)) {
+                triggerBloodRageAfterSlam(victim);
+            }
+            spawnNeckSlamEffects(centerX, groundY, centerZ);
         }
     }
 
-    private void spawnNeckSlamEffects(double x, double y, double z) {
+        private void spawnNeckSlamEffects(double x, double y, double z) {
         if (!(level() instanceof ServerLevel serverLevel)) return;
 
         BlockPos groundPos = BlockPos.containing(x, y - 0.10D, z);
@@ -1045,69 +1070,69 @@ public class LongHorseEntity extends PathfinderMob {
         if (forward.lengthSqr() < 1.0E-4D) forward = new Vec3(0.0D, 0.0D, 1.0D);
         forward = forward.normalize();
         Vec3 right = new Vec3(-forward.z, 0.0D, forward.x);
-        // The victim remains at its capture point; the last neck sections reach
-        // back to it, rather than letting the skull carry the target.
         double centerX = grabbedTargetCenterX;
         double centerZ = grabbedTargetCenterZ;
-        double turns = elapsed * 0.23D;
+        double turns = elapsed * 0.17D;
         double lift;
         double radius;
         double orbit;
 
-        // First the neck catches the victim at ground level, then visibly
-        // cinches tight before the long upward lift begins.
-        if (elapsed < 8) {
-            double catchProgress = elapsed / 7.0D;
-            lift = 0.35D + catchProgress * 0.18D;
-            radius = 0.92D - catchProgress * 0.20D;
+        if (elapsed < 12) {
+            double catchProgress = Mth.clamp(elapsed / 11.0D, 0.0D, 1.0D);
+            double eased = catchProgress * catchProgress * (3.0D - 2.0D * catchProgress);
+            lift = 0.28D + eased * 0.24D;
+            radius = 1.00D - eased * 0.20D;
             orbit = 1.0D;
-        } else if (elapsed < 15) {
-            double squeeze = (elapsed - 8) / 6.0D;
-            lift = 0.53D + squeeze * 0.25D;
-            radius = 0.72D - squeeze * 0.38D;
-            orbit = 1.0D - squeeze * 0.45D;
+        } else if (elapsed < 24) {
+            double squeeze = Mth.clamp((elapsed - 12) / 11.0D, 0.0D, 1.0D);
+            double eased = squeeze * squeeze * (3.0D - 2.0D * squeeze);
+            lift = 0.52D + eased * 0.30D;
+            radius = 0.80D - eased * 0.42D;
+            orbit = 1.0D - eased * 0.42D;
         } else {
-            double liftProgress = Mth.clamp((elapsed - 14) / 23.0D, 0.0D, 1.0D);
-            lift = 0.78D + liftProgress * 2.72D;
-            radius = 0.34D;
-            orbit = 0.55D;
+            double liftProgress = Mth.clamp((elapsed - 23) / 26.0D, 0.0D, 1.0D);
+            double eased = liftProgress * liftProgress * (3.0D - 2.0D * liftProgress);
+            lift = 0.82D + eased * 2.78D;
+            radius = 0.38D;
+            orbit = 0.58D;
         }
 
         victim.setNoGravity(true);
         victim.setDeltaMovement(Vec3.ZERO);
         victim.fallDistance = 0.0F;
 
-        if (elapsed < 39) {
-            // The captive twists and bucks inside the coil. The small offset
-            // is intentionally constrained so the player remains inside it.
-            double struggle = elapsed >= 8 && elapsed < 36
-                    ? Math.sin(elapsed * 1.07D) : 0.0D;
-            double sway = Math.sin(turns) * radius * orbit
-                    + struggle * 0.10D;
-            double depth = Math.cos(turns) * 0.18D;
+        if (elapsed < 50) {
+            double struggle = elapsed >= 12 && elapsed < 46
+                    ? Math.sin(elapsed * 0.74D) : 0.0D;
+            double sway = Math.sin(turns) * radius * orbit + struggle * 0.07D;
+            double depth = Math.cos(turns) * 0.14D;
             victim.setPos(centerX + right.x * sway + forward.x * depth,
                     getY() + lift, centerZ + right.z * sway + forward.z * depth);
-            float struggleYaw = elapsed >= 8 && elapsed < 36
-                    ? (float)(struggle * 17.0D) : 0.0F;
-            float strugglePitch = elapsed >= 8 && elapsed < 36
-                    ? (float)(Math.cos(elapsed * 0.91D) * 8.0D) : 0.0F;
+            float struggleYaw = elapsed >= 12 && elapsed < 46
+                    ? (float)(struggle * 12.0D) : 0.0F;
+            float strugglePitch = elapsed >= 12 && elapsed < 46
+                    ? (float)(Math.cos(elapsed * 0.62D) * 5.0D) : 0.0F;
             victim.setYRot(grabbedTargetOriginalYaw + struggleYaw);
             victim.setYBodyRot(grabbedTargetOriginalYaw + struggleYaw);
             victim.setYHeadRot(grabbedTargetOriginalYaw + struggleYaw);
             victim.setXRot(grabbedTargetOriginalPitch + strugglePitch);
             victim.setOnGround(false);
             victim.hurtMarked = true;
-            if ((elapsed == 7 || elapsed == 14 || elapsed % 8 == 0)
+
+            if ((elapsed == 11 || elapsed == 23 || elapsed % 8 == 0)
                     && level() instanceof ServerLevel serverLevel) {
+                DustParticleOptions coilDust = new DustParticleOptions(
+                        new Vector3f(0.60F, 0.035F, 0.055F), 1.0F);
+                serverLevel.sendParticles(coilDust, centerX, getY() + lift, centerZ,
+                        elapsed == 23 ? 12 : 5, 0.35D, 0.28D, 0.35D, 0.018D);
                 serverLevel.sendParticles(ParticleTypes.POOF,
-                        centerX, getY() + lift, centerZ, elapsed == 14 ? 8 : 4,
-                        0.30D, 0.24D, 0.30D, 0.025D);
+                        centerX, getY() + lift, centerZ, 4,
+                        0.28D, 0.22D, 0.28D, 0.025D);
             }
         } else if (elapsed < ATTACK_ANIMATION_LENGTH - 1) {
-            // Keep the victim attached during recovery and lower them smoothly.
-            double release = Mth.clamp((elapsed - 38) / 9.0D, 0.0D, 1.0D);
+            double release = Mth.clamp((elapsed - 49) / 10.0D, 0.0D, 1.0D);
             double easedRelease = release * release * (3.0D - 2.0D * release);
-            double releaseHeight = 3.50D * (1.0D - easedRelease) + 0.12D;
+            double releaseHeight = 3.60D * (1.0D - easedRelease) + 0.12D;
             victim.setNoGravity(true);
             victim.setDeltaMovement(Vec3.ZERO);
             victim.fallDistance = 0.0F;
@@ -1115,7 +1140,6 @@ public class LongHorseEntity extends PathfinderMob {
             victim.setOnGround(false);
             victim.hurtMarked = true;
         } else {
-            // Release with the original orientation and no accumulated fall velocity.
             victim.setNoGravity(grabbedTargetHadNoGravity);
             victim.setDeltaMovement(Vec3.ZERO);
             victim.fallDistance = 0.0F;
@@ -1131,6 +1155,7 @@ public class LongHorseEntity extends PathfinderMob {
     }
 
     /**
+     * A wide tail-end sweep    /**
      * A wide tail-end sweep that hits several nearby enemies in one arc.
      * The visual motion is carried by the distal neck joints in LongHorseModel.
      */
@@ -1236,8 +1261,8 @@ public class LongHorseEntity extends PathfinderMob {
             Vec3 right = new Vec3(-forward.z, 0.0D, forward.x);
             if (type == 15) {
                 // Lift the captive in a tightening corkscrew beside the skull.
-                double progress = Mth.clamp(elapsed / 34.0D, 0.0D, 1.0D);
-                double angle = elapsed * 0.58D;
+                double progress = Mth.clamp(elapsed / 46.0D, 0.0D, 1.0D);
+                double angle = elapsed * 0.44D;
                 double radius = 0.95D - progress * 0.42D;
                 victim.setPos(grabbedTargetCenterX + right.x * Math.cos(angle) * radius,
                         grabbedTargetGroundY + Math.max(0.65D, victim.getBbHeight() * 0.5D)
@@ -1247,8 +1272,8 @@ public class LongHorseEntity extends PathfinderMob {
                 victim.setXRot(grabbedTargetOriginalPitch + (float)Math.cos(angle * 0.7D) * 12.0F);
             } else {
                 // Long Horse itself circles the captive in a descending spiral.
-                double progress = Mth.clamp(elapsed / 35.0D, 0.0D, 1.0D);
-                double angle = elapsed * 0.48D;
+                double progress = Mth.clamp(elapsed / 46.0D, 0.0D, 1.0D);
+                double angle = elapsed * 0.38D;
                 double radius = 4.2D - progress * 2.1D;
                 double orbitY = 1.8D + Math.sin(angle * 0.5D) * 0.55D;
                 setPos(aerialOrbitCenterX + Math.cos(angle) * radius,
@@ -1270,7 +1295,7 @@ public class LongHorseEntity extends PathfinderMob {
             }
             victim.setOnGround(false);
             victim.hurtMarked = true;
-            if (elapsed >= 40) {
+            if (elapsed >= 52) {
                 victim.setNoGravity(grabbedTargetHadNoGravity);
                 victim.setDeltaMovement(Vec3.ZERO);
                 victim.fallDistance = 0.0F;
@@ -1315,28 +1340,38 @@ public class LongHorseEntity extends PathfinderMob {
             applySegmentedNeckCapture(living, elapsed);
             return;
         }
-        Vec3 forward = getLookAngle();
-        if (elapsed < 25) {
-            double lift = type == 11 ? 1.65D : 1.15D;
-            double bob = Math.sin(elapsed * 0.32D) * 0.12D;
+        Vec3 facing = getLookAngle();
+        Vec3 forward = new Vec3(facing.x, 0.0D, facing.z);
+        if (forward.lengthSqr() < 1.0E-4D) forward = new Vec3(0.0D, 0.0D, 1.0D);
+        forward = forward.normalize();
+        Vec3 right = new Vec3(-forward.z, 0.0D, forward.x);
+        if (elapsed < 42) {
+            double progress = Mth.clamp(elapsed / 41.0D, 0.0D, 1.0D);
+            double eased = progress * progress * (3.0D - 2.0D * progress);
+            double lift = (type == 11 ? 1.65D : 1.15D) + eased * 1.5D;
+            double radius = (type == 11 ? 0.72D : 0.56D) * (1.0D - eased * 0.46D);
+            double angle = elapsed * 0.20D;
+            living.setNoGravity(true);
             living.setDeltaMovement(Vec3.ZERO);
             living.fallDistance = 0.0F;
-            double sway = Math.sin(elapsed * 0.38D) * Math.max(0.12D, living.getBbWidth() * 0.20D);
-            Vec3 right = new Vec3(-forward.z, 0.0D, forward.x);
-            living.setPos(grabbedTargetCenterX + right.x * sway,
-                    grabbedTargetGroundY + lift + bob,
-                    grabbedTargetCenterZ + right.z * sway);
+            living.setPos(grabbedTargetCenterX + right.x * Math.sin(angle) * radius,
+                    grabbedTargetGroundY + lift + Math.sin(angle * 0.5D) * 0.10D,
+                    grabbedTargetCenterZ + right.z * Math.sin(angle) * radius);
+            living.setYRot(grabbedTargetOriginalYaw + (float)Math.sin(angle) * 10.0F);
+            living.setXRot(grabbedTargetOriginalPitch + (float)Math.cos(angle * 0.7D) * 5.0F);
+            living.setOnGround(false);
             living.hurtMarked = true;
-            if (type == 11 && elapsed > 7 && elapsed < 23) {
-                move(MoverType.SELF, new Vec3(0.0D, 0.075D, 0.0D));
+            if (elapsed % 8 == 0 && level() instanceof ServerLevel serverLevel) {
+                DustParticleOptions captureDust = new DustParticleOptions(
+                        new Vector3f(0.58F, 0.04F, 0.055F), 0.95F);
+                serverLevel.sendParticles(captureDust, grabbedTargetCenterX,
+                        grabbedTargetGroundY + lift, grabbedTargetCenterZ,
+                        4, 0.28D, 0.22D, 0.28D, 0.015D);
             }
-        } else if (elapsed == 25) {
-            double horizontal = type == 11 ? 1.75D : 1.15D;
-            double vertical = type == 11 ? -0.95D : 0.72D;
-            living.setPos(grabbedTargetCenterX, grabbedTargetGroundY + 0.12D,
-                    grabbedTargetCenterZ);
-            living.setDeltaMovement(forward.x * horizontal, vertical,
-                    forward.z * horizontal);
+        } else if (elapsed == 42) {
+            living.setNoGravity(grabbedTargetHadNoGravity);
+            living.setDeltaMovement(forward.x * 0.95D, type == 11 ? -0.55D : 0.42D,
+                    forward.z * 0.95D);
             living.fallDistance = 0.0F;
             living.hurtMarked = true;
             living.setOnGround(false);
