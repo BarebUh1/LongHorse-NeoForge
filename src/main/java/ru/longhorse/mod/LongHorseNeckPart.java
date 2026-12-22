@@ -33,7 +33,7 @@ public final class LongHorseNeckPart extends PartEntity<LongHorseEntity> {
 
     @Override
     public boolean isPickable() {
-        return getParent().isAlive();
+        return getParent().isAlive() && !getParent().isInvisible();
     }
 
     @Override
@@ -43,7 +43,8 @@ public final class LongHorseNeckPart extends PartEntity<LongHorseEntity> {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        return getParent().isAlive() && getParent().hurt(source, amount);
+        return getParent().isAlive() && !getParent().isInvisible()
+                && getParent().hurt(source, amount);
     }
 
     @Override
