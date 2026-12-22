@@ -745,17 +745,19 @@ public class LongHorseEntity extends PathfinderMob {
      * then accelerated down into a single 20-damage impact.
      */
     private void applyFarEndNeckSlam(LivingEntity victim, int elapsed) {
-        if (elapsed < 14) {
-            double windup = elapsed / 13.0D;
+        // A longer anticipation and a measured coil make the sequence legible
+        // from the ground instead of snapping straight into the lift.
+        if (elapsed < 18) {
+            double windup = elapsed / 17.0D;
             double eased = windup * windup * (3.0D - 2.0D * windup);
             victim.setNoGravity(true);
             victim.setDeltaMovement(Vec3.ZERO);
             victim.fallDistance = 0.0F;
             victim.setPos(grabbedTargetCenterX,
-                    grabbedTargetGroundY + 0.08D + Math.sin(windup * Math.PI) * 0.16D,
+                    grabbedTargetGroundY + 0.08D + Math.sin(windup * Math.PI) * 0.18D,
                     grabbedTargetCenterZ);
-            victim.setYRot(grabbedTargetOriginalYaw + (float)Math.sin(windup * Math.PI) * 8.0F);
-            victim.setXRot(grabbedTargetOriginalPitch - (float)(eased * 12.0D));
+            victim.setYRot(grabbedTargetOriginalYaw + (float)Math.sin(windup * Math.PI) * 7.0F);
+            victim.setXRot(grabbedTargetOriginalPitch - (float)(eased * 10.0D));
             victim.hurtMarked = true;
             if (elapsed == 0) {
                 playSound(SoundEvents.WARDEN_ROAR, 1.8F, 0.48F);
@@ -766,7 +768,8 @@ public class LongHorseEntity extends PathfinderMob {
             }
             return;
         }
-        elapsed -= 14;
+
+        elapsed -= 18;
         double centerX = grabbedTargetCenterX;
         double centerZ = grabbedTargetCenterZ;
         double groundY = grabbedTargetGroundY;
@@ -786,72 +789,68 @@ public class LongHorseEntity extends PathfinderMob {
         victim.fallDistance = 0.0F;
         victim.setOnGround(false);
 
-        // Three capture profiles react differently to target size: small prey is
-        // wrapped quickly in tighter turns, medium prey gets the standard coil,
-        // and large creatures are enclosed by a wider, slower spiral.
+        // Smaller targets are enclosed with a tighter, faster loop; large
+        // targets get a broad coil and a more deliberate turn rate.
         double victimScale = Mth.clamp(Math.max(victim.getBbWidth() / 0.6D,
                 victim.getBbHeight() / 1.8D), 0.60D, 2.40D);
         boolean smallVictim = victimScale < 0.82D;
         boolean largeVictim = victimScale > 1.48D;
         double sizeRadius = largeVictim ? 1.16D : smallVictim ? 0.88D : 1.0D;
         double coilRadius = Math.max(0.78D, victim.getBbWidth() * 0.5D + 0.48D) * sizeRadius;
-        double angleSpeed = largeVictim ? 0.43D : smallVictim ? 0.78D : 0.58D;
+        double angleSpeed = (largeVictim ? 0.43D : smallVictim ? 0.78D : 0.58D) * 0.88D;
         double coilWaveHeight = largeVictim ? 0.26D : smallVictim ? 0.09D : 0.16D;
         double angle = elapsed * angleSpeed;
         double radius;
         double y;
         double offsetX = 0.0D;
         double offsetZ = 0.0D;
-        if (elapsed < 24) {
-            // Reach: the distal neck darts past the target and hooks around it.
-            double reach = elapsed / 23.0D;
-            radius = coilRadius + 0.30D - reach * 0.12D;
+
+        if (elapsed < 30) {
+            double reach = elapsed / 29.0D;
+            radius = coilRadius + 0.34D - reach * 0.14D;
             offsetX = Math.cos(angle) * radius;
             offsetZ = Math.sin(angle) * radius;
-            y = baseY + 0.15D + Math.sin(reach * Math.PI) * 0.24D;
-        } else if (elapsed < 64) {
-            // Wrap: the last part of the neck makes several tightening turns.
-            double wrap = Mth.clamp((elapsed - 24) / 39.0D, 0.0D, 1.0D);
+            y = baseY + 0.12D + Math.sin(reach * Math.PI) * 0.28D;
+        } else if (elapsed < 80) {
+            double wrap = Mth.clamp((elapsed - 30) / 49.0D, 0.0D, 1.0D);
             double eased = wrap * wrap * (3.0D - 2.0D * wrap);
-            radius = coilRadius + 0.16D - eased * 0.24D;
+            radius = coilRadius + 0.20D - eased * 0.30D;
             offsetX = Math.cos(angle) * radius;
             offsetZ = Math.sin(angle) * radius;
-            y = baseY + 0.18D + Math.sin(angle * 1.15D) * 0.16D;
-        } else if (elapsed < 164) {
-            // Lift: a slow, weighty spiral carries the captive up to 100 blocks.
-            double lift = Mth.clamp((elapsed - 64) / 100.0D, 0.0D, 1.0D);
-            double liftCurve = smallVictim ? Math.pow(lift, 0.78D)
-                    : largeVictim ? Math.pow(lift, 1.22D) : lift;
+            y = baseY + 0.18D + Math.sin(angle * 1.10D) * 0.18D;
+        } else if (elapsed < 200) {
+            double lift = Mth.clamp((elapsed - 80) / 119.0D, 0.0D, 1.0D);
+            double liftCurve = smallVictim ? Math.pow(lift, 0.82D)
+                    : largeVictim ? Math.pow(lift, 1.18D) : lift;
             double eased = liftCurve * liftCurve * (3.0D - 2.0D * liftCurve);
             radius = coilRadius * 0.86D - eased * 0.10D;
             offsetX = Math.cos(angle * 0.72D) * radius;
             offsetZ = Math.sin(angle * 0.72D) * radius;
-            y = baseY + (topY - baseY) * eased + Math.sin(angle * 0.72D) * coilWaveHeight;
-        } else if (elapsed < 178) {
-            // Hold at full extension while the coil tightens before the throw.
-            double tighten = Mth.clamp((elapsed - 164) / 13.0D, 0.0D, 1.0D);
-            radius = coilRadius * 0.76D - tighten * 0.08D;
+            y = baseY + (topY - baseY) * eased
+                    + Math.sin(angle * 0.72D) * coilWaveHeight;
+        } else if (elapsed < 224) {
+            double tighten = Mth.clamp((elapsed - 200) / 23.0D, 0.0D, 1.0D);
+            double eased = tighten * tighten * (3.0D - 2.0D * tighten);
+            radius = coilRadius * 0.76D - eased * 0.10D;
             offsetX = Math.cos(angle * 0.55D) * radius;
             offsetZ = Math.sin(angle * 0.55D) * radius;
-            y = topY + Math.sin(elapsed * 0.32D) * 0.12D + Math.sin(tighten * Math.PI) * 0.34D;
-        } else if (elapsed < 200) {
-            // Slam: acceleration increases through the fall for a heavy impact.
-            double fall = Mth.clamp((elapsed - 178) / 22.0D, 0.0D, 1.0D);
+            y = topY + Math.sin(elapsed * 0.22D) * 0.10D
+                    + Math.sin(tighten * Math.PI) * 0.28D;
+        } else if (elapsed < 254) {
+            double fall = Mth.clamp((elapsed - 224) / 29.0D, 0.0D, 1.0D);
             double acceleratedFall = fall * fall;
             radius = coilRadius * 0.62D * (1.0D - fall);
             offsetX = Math.cos(angle) * radius;
             offsetZ = Math.sin(angle) * radius;
             y = groundY + (topY - groundY) * (1.0D - acceleratedFall);
             victim.setXRot(grabbedTargetOriginalPitch + (float)(fall * 72.0D));
-        } else if (elapsed < 216) {
-            // Impact aftermath: keep the captive at the ground while debris clears.
-            double shake = (1.0D - (elapsed - 200) / 16.0D) * 0.055D;
-            offsetX = Math.sin(elapsed * 1.7D) * shake;
-            offsetZ = Math.cos(elapsed * 1.4D) * shake;
+        } else if (elapsed < 278) {
+            double shake = (1.0D - (elapsed - 254) / 24.0D) * 0.045D;
+            offsetX = Math.sin(elapsed * 1.25D) * shake;
+            offsetZ = Math.cos(elapsed * 1.10D) * shake;
             y = groundY;
             victim.setOnGround(true);
         } else {
-            // Release with the original gravity and orientation after the slam.
             victim.setNoGravity(grabbedTargetHadNoGravity);
             victim.setPos(centerX, groundY, centerZ);
             victim.setYRot(grabbedTargetOriginalYaw);
@@ -866,27 +865,44 @@ public class LongHorseEntity extends PathfinderMob {
         }
 
         victim.setPos(centerX + right.x * offsetX, y,
-                centerZ + right.z * offsetZ);
-        float turn = (float)(Math.sin(angle) * 24.0D);
+                centerZ + right.z * offsetX * 0.0D + right.z * offsetZ);
+        float turn = (float)(Math.sin(angle) * 20.0D);
         victim.setYRot(grabbedTargetOriginalYaw + turn);
         victim.setYBodyRot(grabbedTargetOriginalYaw + turn);
         victim.setYHeadRot(grabbedTargetOriginalYaw + turn);
-        if (elapsed < 178) {
+        if (elapsed < 224) {
             victim.setXRot(grabbedTargetOriginalPitch
-                    + (float)Math.sin(angle * 0.65D) * 9.0F);
+                    + (float)Math.sin(angle * 0.58D) * 7.0F);
         }
         victim.hurtMarked = true;
 
         if (elapsed == 0) {
-            playSound(SoundEvents.PHANTOM_BITE, 1.8F, 0.48F);
-        } else if (elapsed == 64) {
+            playSound(SoundEvents.PHANTOM_BITE, 1.8F, 0.52F);
+        } else if (elapsed == 80) {
             playSound(SoundEvents.WARDEN_SONIC_BOOM, 1.8F, 0.58F);
-            if (level() instanceof ServerLevel serverLevel) {
-                serverLevel.sendParticles(ParticleTypes.CLOUD,
-                        centerX, baseY + 0.9D, centerZ, 18,
-                        0.55D, 0.45D, 0.55D, 0.045D);
+        }
+
+        // A spiral of sparks and pale pressure dust follows the last vertebrae
+        // while it closes around the captive and carries them upward.
+        if (elapsed < 224 && elapsed % 6 == 0 && level() instanceof ServerLevel serverLevel) {
+            double particleAngle = elapsed * 0.47D;
+            double particleRadius = coilRadius * (elapsed < 80 ? 1.0D : 0.82D);
+            double px = centerX + Math.cos(particleAngle) * particleRadius;
+            double pz = centerZ + Math.sin(particleAngle) * particleRadius;
+            DustParticleOptions coilDust = new DustParticleOptions(
+                    new Vector3f(0.54F, 0.045F, 0.055F), 1.15F);
+            serverLevel.sendParticles(coilDust, px, y + 0.35D, pz,
+                    5, 0.13D, 0.20D, 0.13D, 0.018D);
+            serverLevel.sendParticles(ParticleTypes.CRIT,
+                    px, y + 0.25D, pz, 3, 0.10D, 0.18D, 0.10D, 0.02D);
+            if (elapsed % 18 == 0) {
+                serverLevel.sendParticles(ParticleTypes.POOF,
+                        centerX, y + 0.25D, centerZ, 5,
+                        0.35D, 0.22D, 0.35D, 0.02D);
             }
-        } else if (elapsed >= 200 && !farEndSlamImpacted) {
+        }
+
+        if (elapsed >= 254 && !farEndSlamImpacted) {
             farEndSlamImpacted = true;
             victim.setPos(centerX, groundY, centerZ);
             victim.setOnGround(true);
