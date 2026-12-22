@@ -374,6 +374,13 @@ public class LongHorseEntity extends PathfinderMob {
                 aerialOrbitCenterY = airTarget.getY();
                 aerialOrbitCenterZ = airTarget.getZ();
             }
+            if (aerialType == 19) {
+                tailWhipCenterX = airTarget.getX();
+                tailWhipCenterY = airTarget.getY() + airTarget.getBbHeight() * 0.5D;
+                tailWhipCenterZ = airTarget.getZ();
+                tailWhipHitIds.clear();
+                tailWhipHitIds.add(airTarget.getId());
+            }
             airAttackCooldown = isSecondPhase() ? 72 : 150;
             playSound(aerialType == 18 ? SoundEvents.WARDEN_ROAR
                     : aerialType == 16 ? SoundEvents.WARDEN_SONIC_BOOM : SoundEvents.PHANTOM_BITE,
