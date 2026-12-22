@@ -89,6 +89,10 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         return rootPart;
     }
 
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
     private static float smoothstep(float value) {
         float x = Math.max(0.0F, Math.min(1.0F, value));
         return x * x * (3.0F - 2.0F * x);
@@ -859,6 +863,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                             + stationWind * windWave * tipLag * 0.85F * gustSensitivity
                             + strongGust * (0.62F + row * 0.24F) * gustSensitivity
                             + rageWhip;
+                    // Gravity keeps every neck lock hanging down. Wind and motion may
+                    // sway the strands, but can never flip them upward or sideways.
+                    targetSwing = clamp(targetSwing, -0.28F, 0.28F);
                     float targetSide = sideSign * (0.08F + secondary * 0.055F * tipLag)
                             + (float)Math.sin(ageInTicks * 0.13F + phase
                             + station * 0.12F) * 0.045F
@@ -868,6 +875,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                             * gustSensitivity
                             + chase * (float)Math.cos(ageInTicks * 0.36F
                             - station * 0.24F + row * 1.1F) * 0.16F;
+
+                    targetSide = clamp(targetSide, -0.22F, 0.22F);
 
                     // Individual spring impulses from skull yaw and pitch,
                     // with per-strand sensitivity and delayed follow-through.
@@ -890,6 +899,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     }
 
                     ModelPart strand = maneLocks[group][lock];
+                    maneSwing[group][lock] = clamp(maneSwing[group][lock], -0.32F, 0.32F);
+                    maneSideSwing[group][lock] = clamp(maneSideSwing[group][lock], -0.25F, 0.25F);
                     strand.xRot = maneSwing[group][lock];
                     strand.zRot = maneSideSwing[group][lock];
                     strand.yRot = (float)Math.sin(ageInTicks * 0.09F * strandDelay
@@ -904,6 +915,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                             + strongGust * (0.38F + row * 0.18F) * gustSensitivity;
                     float tipSideTarget = targetSide * (0.72F + row * 0.10F)
                             + strongGustDirection * strongGust * 0.30F * gustSensitivity;
+                    tipTarget = clamp(tipTarget, -0.18F, 0.18F);
+                    tipSideTarget = clamp(tipSideTarget, -0.16F, 0.16F);
                     if (maneDt > 0.0F) {
                         float tipSpring = 0.27F / (tipLag * 0.82F);
                         maneTipVelocity[group][lock] +=
@@ -922,6 +935,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                         maneTipSideSwing[group][lock] += maneTipSideVelocity[group][lock] * maneDt;
                     }
                     ModelPart tip = maneTips[group][lock];
+                    maneTipSwing[group][lock] = clamp(maneTipSwing[group][lock], -0.22F, 0.22F);
+                    maneTipSideSwing[group][lock] = clamp(maneTipSideSwing[group][lock], -0.18F, 0.18F);
                     tip.xRot = maneTipSwing[group][lock];
                     tip.zRot = maneTipSideSwing[group][lock];
                     tip.yRot = (float)Math.sin(ageInTicks * 0.12F * strandDelay
