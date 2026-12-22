@@ -402,7 +402,7 @@ public class LongHorseEntity extends PathfinderMob {
 
         if (getTarget() == null && getThreatTargetId() >= 0) {
             entityData.set(THREAT_TARGET_ID, -1);
-            getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(isSecondPhase() ? 0.86D : 0.52D);
+            getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(isSecondPhase() ? 4.16D : 2.08D);
             getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(isSecondPhase() ? 96.0D : 64.0D);
         }
         if (getPetTicks() > 0) entityData.set(PET_TICKS, getPetTicks() - 1);
@@ -718,7 +718,7 @@ public class LongHorseEntity extends PathfinderMob {
         setTarget(victim.isAlive() ? victim : null);
         entityData.set(THREAT_TARGET_ID, victim.isAlive() ? victim.getId() : -1);
         entityData.set(RAGE_BLEND, 1.0F);
-        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(isSecondPhase() ? 0.86D : 0.72D);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(isSecondPhase() ? 4.16D : 3.28D);
         getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(isSecondPhase() ? 96.0D : 64.0D);
         playSound(SoundEvents.WARDEN_ROAR, 2.8F, 0.44F);
         if (level() instanceof ServerLevel serverLevel) {
