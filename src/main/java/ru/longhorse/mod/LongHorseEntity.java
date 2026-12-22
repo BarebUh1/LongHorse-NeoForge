@@ -50,7 +50,7 @@ public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Float> RAGE_BLEND = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> BONE_REPAIRING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final int ATTACK_ANIMATION_LENGTH = 48;
-    private static final int FAR_END_SLAM_DURATION = 240;
+    private static final int FAR_END_SLAM_DURATION = 254;
     private int threatMessageCooldown = 0;
     private int rageTicks = 0;
     private int lungeCooldown = 0;
@@ -644,6 +644,22 @@ public class LongHorseEntity extends PathfinderMob {
      * then accelerated down into a single 20-damage impact.
      */
     private void applyFarEndNeckSlam(LivingEntity victim, int elapsed) {
+        if (elapsed < 14) {
+            double windup = elapsed / 13.0D;
+            double eased = windup * windup * (3.0D - 2.0D * windup);
+            victim.setNoGravity(true);
+            victim.setDeltaMovement(Vec3.ZERO);
+            victim.fallDistance = 0.0F;
+            victim.setPos(grabbedTargetCenterX,
+                    grabbedTargetGroundY + 0.08D + Math.sin(windup * Math.PI) * 0.16D,
+                    grabbedTargetCenterZ);
+            victim.setYRot(grabbedTargetOriginalYaw + (float)Math.sin(windup * Math.PI) * 8.0F);
+            victim.setXRot(grabbedTargetOriginalPitch - (float)(eased * 12.0D));
+            victim.hurtMarked = true;
+            if (elapsed == 0) playSound(SoundEvents.PHANTOM_BITE, 1.6F, 0.42F);
+            return;
+        }
+        elapsed -= 14;
         double centerX = grabbedTargetCenterX;
         double centerZ = grabbedTargetCenterZ;
         double groundY = grabbedTargetGroundY;
@@ -663,7 +679,7 @@ public class LongHorseEntity extends PathfinderMob {
         victim.fallDistance = 0.0F;
         victim.setOnGround(false);
 
-        double angle = elapsed * 0.42D;
+        double angle = elapsed * 0.58D;
         double radius;
         double y;
         double offsetX = 0.0D;
@@ -679,25 +695,25 @@ public class LongHorseEntity extends PathfinderMob {
             // Wrap: the last part of the neck makes several tightening turns.
             double wrap = Mth.clamp((elapsed - 24) / 39.0D, 0.0D, 1.0D);
             double eased = wrap * wrap * (3.0D - 2.0D * wrap);
-            radius = 0.88D - eased * 0.48D;
+            radius = 0.96D - eased * 0.58D;
             offsetX = Math.cos(angle) * radius;
             offsetZ = Math.sin(angle) * radius;
-            y = baseY + 0.22D + Math.sin(angle * 1.6D) * 0.10D;
+            y = baseY + 0.18D + Math.sin(angle * 1.15D) * 0.16D;
         } else if (elapsed < 164) {
             // Lift: a slow, weighty spiral carries the captive up to 100 blocks.
             double lift = Mth.clamp((elapsed - 64) / 100.0D, 0.0D, 1.0D);
             double eased = lift * lift * (3.0D - 2.0D * lift);
-            radius = 0.40D - eased * 0.13D;
+            radius = 0.38D - eased * 0.16D;
             offsetX = Math.cos(angle * 0.72D) * radius;
             offsetZ = Math.sin(angle * 0.72D) * radius;
-            y = baseY + (topY - baseY) * eased;
+            y = baseY + (topY - baseY) * eased + Math.sin(angle * 0.72D) * 0.16D;
         } else if (elapsed < 178) {
             // Hold at full extension while the coil tightens before the throw.
             double tighten = Mth.clamp((elapsed - 164) / 13.0D, 0.0D, 1.0D);
-            radius = 0.27D - tighten * 0.10D;
+            radius = 0.30D - tighten * 0.18D;
             offsetX = Math.cos(angle * 0.55D) * radius;
             offsetZ = Math.sin(angle * 0.55D) * radius;
-            y = topY + Math.sin(elapsed * 0.32D) * 0.12D;
+            y = topY + Math.sin(elapsed * 0.32D) * 0.12D + Math.sin(tighten * Math.PI) * 0.34D;
         } else if (elapsed < 200) {
             // Slam: acceleration increases through the fall for a heavy impact.
             double fall = Mth.clamp((elapsed - 178) / 22.0D, 0.0D, 1.0D);
@@ -1136,6 +1152,7 @@ public class LongHorseEntity extends PathfinderMob {
     public float getFlightRush() { return entityData.get(FLIGHT_RUSH); }
     public int getAttackType() { return entityData.get(ATTACK_TYPE); }
     public int getThreatTargetId() { return entityData.get(THREAT_TARGET_ID); }
+    public int getGrabbedTargetId() { return entityData.get(GRABBED_TARGET_ID); }
     public boolean isThreateningPlayer(Player player) {
         return getThreatTargetId() == player.getId();
     }
