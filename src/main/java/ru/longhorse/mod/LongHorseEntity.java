@@ -86,10 +86,13 @@ public class LongHorseEntity extends PathfinderMob {
     private static final int NECK_SEGMENTS_PER_HITBOX = 10;
     private static final int NECK_HITBOX_COUNT = NECK_MODEL_SEGMENTS / NECK_SEGMENTS_PER_HITBOX;
     private final LongHorseNeckPart[] neckHitboxParts = new LongHorseNeckPart[NECK_HITBOX_COUNT];
+    private int stalkingVanishTicks = 0;
+    private int stalkingVanishCooldown = 0;
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
         setNoGravity(false);
+        stalkingVanishCooldown = 20 * 18 + random.nextInt(20 * 14);
         for (int i = 0; i < neckHitboxParts.length; i++) {
             neckHitboxParts[i] = new LongHorseNeckPart(this, 2.0F, 2.0F);
         }
@@ -206,11 +209,139 @@ public class LongHorseEntity extends PathfinderMob {
         }
     }
 
+
+    /**
+     * Rare stalking trick: the creature vanishes for a moment, then reappears
+     * behind the player it is hunting. The existing entity remains server-side,
+     * so its target and combat state are preserved through the disappearance.
+     */
+    private void updateStalkingVanish() {
+        if (level().isClientSide) return;
+        if (stalkingVanishCooldown > 0) stalkingVanishCooldown--;
+
+        if (stalkingVanishTicks > 0) {
+            Player prey = getTarget() instanceof Player player ? player : null;
+            if (prey == null || !prey.isAlive() || isRemoved()) {
+                stalkingVanishTicks = 0;
+                setInvisible(false);
+                setNoGravity(isFlying());
+                stalkingVanishCooldown = Math.max(stalkingVanishCooldown, 20 * 12);
+                return;
+            }
+
+            getNavigation().stop();
+            setDeltaMovement(Vec3.ZERO);
+            setNoGravity(true);
+            stalkingVanishTicks--;
+            if (stalkingVanishTicks > 0) return;
+
+            Vec3 forward = prey.getLookAngle();
+            Vec3 horizontalForward = new Vec3(forward.x, 0.0D, forward.z);
+            if (horizontalForward.lengthSqr() < 0.0001D) {
+                horizontalForward = new Vec3(0.0D, 0.0D, 1.0D);
+            } else {
+                horizontalForward = horizontalForward.normalize();
+            }
+            Vec3 right = new Vec3(-horizontalForward.z, 0.0D, horizontalForward.x);
+            double chosenX = getX();
+            double chosenY = getY();
+            double chosenZ = getZ();
+            boolean foundPosition = false;
+
+            // Prefer a point directly behind the player; nearby side offsets
+            // are fallbacks for walls, cliffs and cramped interiors.
+            for (int attempt = 0; attempt < 8 && !foundPosition; attempt++) {
+                double radius = 5.0D + (attempt / 4) * 1.4D;
+                double sideOffset = switch (attempt % 4) {
+                    case 0 -> 0.0D;
+                    case 1 -> 1.8D;
+                    case 2 -> -1.8D;
+                    default -> 3.2D;
+                };
+                double candidateX = prey.getX() - horizontalForward.x * radius
+                        + right.x * sideOffset;
+                double candidateZ = prey.getZ() - horizontalForward.z * radius
+                        + right.z * sideOffset;
+                double candidateY = isFlying() ? prey.getY() + 2.2D
+                        : findGroundY(candidateX, prey.getY() + 3.0D, candidateZ);
+
+                BlockPos feet = BlockPos.containing(candidateX, candidateY, candidateZ);
+                if (!level().hasChunkAt(feet)) continue;
+                if (!isFlying()) {
+                    BlockPos support = feet.below();
+                    if (level().getBlockState(support)
+                            .getCollisionShape(level(), support).isEmpty()) continue;
+                }
+                AABB candidateBox = getBoundingBox().move(
+                        candidateX - getX(), candidateY - getY(), candidateZ - getZ());
+                if (level().noCollision(this, candidateBox)) {
+                    chosenX = candidateX;
+                    chosenY = candidateY;
+                    chosenZ = candidateZ;
+                    foundPosition = true;
+                }
+            }
+
+            if (foundPosition) {
+                teleportTo(chosenX, chosenY, chosenZ);
+                float facePlayerYaw = (float)(Mth.atan2(
+                        -(prey.getX() - chosenX), prey.getZ() - chosenZ)
+                        * (180.0D / Math.PI));
+                setYRot(facePlayerYaw);
+                setYBodyRot(facePlayerYaw);
+                setYHeadRot(facePlayerYaw);
+                yRotO = facePlayerYaw;
+            }
+
+            setInvisible(false);
+            setNoGravity(isFlying());
+            setDeltaMovement(Vec3.ZERO);
+            getNavigation().stop();
+            stalkingVanishCooldown = 20 * 34 + random.nextInt(20 * 26);
+            playSound(ModSounds.HORROR_REAPPEAR.get(), 1.15F, 0.62F);
+            if (level() instanceof ServerLevel serverLevel) {
+                serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE,
+                        getX(), getY() + 1.0D, getZ(), 18, 0.7D, 0.9D, 0.7D, 0.035D);
+                serverLevel.sendParticles(ParticleTypes.POOF,
+                        getX(), getY() + 0.8D, getZ(), 9, 0.45D, 0.55D, 0.45D, 0.025D);
+            }
+            return;
+        }
+
+        if (stalkingVanishCooldown > 0 || !isAggressive() || isFlying()
+                || isStaying() || getAttackTicks() > 0
+                || !(getTarget() instanceof Player prey) || !prey.isAlive()) {
+            return;
+        }
+
+        double distanceSqr = distanceToSqr(prey);
+        if (distanceSqr < 100.0D || distanceSqr > 576.0D
+                || !getSensing().hasLineOfSight(prey)) {
+            return;
+        }
+
+        if (random.nextInt(28) == 0) {
+            stalkingVanishTicks = 30;
+            setInvisible(true);
+            setNoGravity(true);
+            setDeltaMovement(Vec3.ZERO);
+            getNavigation().stop();
+        }
+    }
+
+    public boolean isStalkingVanishActive() {
+        return stalkingVanishTicks > 0;
+    }
+
     @Override
     public void tick() {
         // Use normal Minecraft gravity while walking; disable it only for
         // the explicitly controlled 3D flight mode.
-        setNoGravity(isFlying());
+        setNoGravity(isFlying() || isInvisible());
+        if (!level().isClientSide && stalkingVanishTicks > 0) {
+            getNavigation().stop();
+            setDeltaMovement(Vec3.ZERO);
+        }
         super.tick();
         updateNeckHitboxParts();
         if (level().isClientSide) {
@@ -298,6 +429,7 @@ public class LongHorseEntity extends PathfinderMob {
             return;
         }
         updateAutomaticFlightForTarget();
+        updateStalkingVanish();
         float blend = getFlightBlend();
         float nextBlend = isFlying() ? Math.min(1.0F, blend + 0.045F)
                 : Math.max(0.0F, blend - 0.035F);
@@ -399,7 +531,8 @@ public class LongHorseEntity extends PathfinderMob {
         // The distal end of the neck can initiate its own ranged capture instead
         // of waiting for a normal melee hit. Require line of sight and a brief cooldown.
         LivingEntity distantTarget = getTarget();
-        if (!isFlying() && !isStaying() && distantTarget != null && distantTarget.isAlive()
+        if (!isFlying() && !isStaying() && stalkingVanishTicks <= 0
+                && distantTarget != null && distantTarget.isAlive()
                 && (isAggressive() || isGuarding()) && getAttackTicks() == 0
                 && farEndSlamCooldown <= 0) {
             double targetDistance = distanceToSqr(distantTarget);
@@ -531,7 +664,8 @@ public class LongHorseEntity extends PathfinderMob {
         // The large articulated neck is visual only; keep the compact ground
         // navigation anchor following its real combat target with a stable path.
         LivingEntity pursuitTarget = getTarget();
-        if (!isFlying() && !isStaying() && pursuitTarget != null && pursuitTarget.isAlive()
+        if (!isFlying() && !isStaying() && stalkingVanishTicks <= 0
+                && pursuitTarget != null && pursuitTarget.isAlive()
                 && getAttackTicks() == 0) {
             if (distanceToSqr(pursuitTarget) > 8.0D) {
                 if (getNavigation().isDone() || tickCount % 20 == 0) {
@@ -558,14 +692,14 @@ public class LongHorseEntity extends PathfinderMob {
         @Override
         public boolean canUse() {
             LivingEntity target = horse.getTarget();
-            return !horse.isFlying() && !horse.isStaying()
+            return !horse.isFlying() && !horse.isStaying() && !horse.isStalkingVanishActive()
                     && target != null && target.isAlive() && super.canUse();
         }
 
         @Override
         public boolean canContinueToUse() {
             LivingEntity target = horse.getTarget();
-            return !horse.isFlying() && !horse.isStaying()
+            return !horse.isFlying() && !horse.isStaying() && !horse.isStalkingVanishActive()
                     && target != null && target.isAlive() && super.canContinueToUse();
         }
 
