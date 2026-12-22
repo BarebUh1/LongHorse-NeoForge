@@ -89,14 +89,15 @@ public class LongHorseEntity extends PathfinderMob {
 
     public static AttributeSupplier.Builder createAttributes() {
         return PathfinderMob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH, 160.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.52D)
-                .add(Attributes.FOLLOW_RANGE, 64.0D)
-                .add(Attributes.ATTACK_DAMAGE, 16.0D)
-                .add(Attributes.ATTACK_KNOCKBACK, 3.0D)
+                .add(Attributes.MAX_HEALTH, 640.0D)
+                .add(Attributes.MOVEMENT_SPEED, 2.08D)
+                .add(Attributes.FOLLOW_RANGE, 256.0D)
+                .add(Attributes.ATTACK_DAMAGE, 64.0D)
+                .add(Attributes.ATTACK_KNOCKBACK, 12.0D)
+                // Vanilla knockback resistance is capped at 1.0 (100%).
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D)
-                .add(Attributes.ARMOR, 12.0D)
-                .add(Attributes.ARMOR_TOUGHNESS, 6.0D);
+                .add(Attributes.ARMOR, 48.0D)
+                .add(Attributes.ARMOR_TOUGHNESS, 24.0D);
     }
 
     @Override
@@ -306,7 +307,7 @@ public class LongHorseEntity extends PathfinderMob {
                 setTarget(null);
                 entityData.set(THREAT_TARGET_ID, -1);
                 playSound(SoundEvents.WARDEN_ROAR, 2.8F, 0.62F);
-                getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.38D);
+                getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(2.08D);
                 net.minecraft.network.chat.Component ended =
                         net.minecraft.network.chat.Component.literal(
                                 "§7[Long Horse] Ярость окончена. Существо успокоилось.");
@@ -552,7 +553,7 @@ public class LongHorseEntity extends PathfinderMob {
         rageTicks = 20 * 30;
         entityData.set(RAGE_BLEND, 1.0F);
         entityData.set(THREAT_TARGET_ID, attacker.getId());
-        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.82D);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(3.28D);
         getNavigation().moveTo(attacker, 2.05D);
 
         // Avoid flooding chat and replaying the roar on every damage tick.
@@ -627,6 +628,24 @@ public class LongHorseEntity extends PathfinderMob {
         playSound(SoundEvents.WARDEN_ROAR, 1.65F, 0.62F);
     }
 
+    private void triggerBloodRageAfterSlam(LivingEntity victim) {
+        setAggressive(true);
+        rageTicks = Math.max(rageTicks, 20 * 30);
+        setTarget(victim.isAlive() ? victim : null);
+        entityData.set(THREAT_TARGET_ID, victim.isAlive() ? victim.getId() : -1);
+        entityData.set(RAGE_BLEND, 1.0F);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(3.28D);
+        playSound(SoundEvents.WARDEN_ROAR, 2.8F, 0.44F);
+        if (level() instanceof ServerLevel serverLevel) {
+            DustParticleOptions bloodMist = new DustParticleOptions(
+                    new Vector3f(0.82F, 0.015F, 0.025F), 1.75F);
+            serverLevel.sendParticles(bloodMist, victim.getX(), victim.getY() + victim.getBbHeight() * 0.55D,
+                    victim.getZ(), 38, 0.75D, 0.85D, 0.75D, 0.12D);
+            serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE,
+                    getX(), getY() + 1.7D, getZ(), 16, 0.7D, 0.65D, 0.7D, 0.035D);
+        }
+    }
+
     private double findGroundY(double x, double y, double z) {
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(
                 Mth.floor(x), Mth.floor(y), Mth.floor(z));
@@ -685,10 +704,18 @@ public class LongHorseEntity extends PathfinderMob {
         victim.fallDistance = 0.0F;
         victim.setOnGround(false);
 
-        // Keep the victim inside the visual coil with a clearance derived from
-        // its real hitbox, rather than forcing every entity into a player-sized loop.
-        double coilRadius = Math.max(0.78D, victim.getBbWidth() * 0.5D + 0.48D);
-        double angle = elapsed * 0.58D;
+        // Three capture profiles react differently to target size: small prey is
+        // wrapped quickly in tighter turns, medium prey gets the standard coil,
+        // and large creatures are enclosed by a wider, slower spiral.
+        double victimScale = Mth.clamp(Math.max(victim.getBbWidth() / 0.6D,
+                victim.getBbHeight() / 1.8D), 0.60D, 2.40D);
+        boolean smallVictim = victimScale < 0.82D;
+        boolean largeVictim = victimScale > 1.48D;
+        double sizeRadius = largeVictim ? 1.16D : smallVictim ? 0.88D : 1.0D;
+        double coilRadius = Math.max(0.78D, victim.getBbWidth() * 0.5D + 0.48D) * sizeRadius;
+        double angleSpeed = largeVictim ? 0.43D : smallVictim ? 0.78D : 0.58D;
+        double coilWaveHeight = largeVictim ? 0.26D : smallVictim ? 0.09D : 0.16D;
+        double angle = elapsed * angleSpeed;
         double radius;
         double y;
         double offsetX = 0.0D;
@@ -711,11 +738,13 @@ public class LongHorseEntity extends PathfinderMob {
         } else if (elapsed < 164) {
             // Lift: a slow, weighty spiral carries the captive up to 100 blocks.
             double lift = Mth.clamp((elapsed - 64) / 100.0D, 0.0D, 1.0D);
-            double eased = lift * lift * (3.0D - 2.0D * lift);
+            double liftCurve = smallVictim ? Math.pow(lift, 0.78D)
+                    : largeVictim ? Math.pow(lift, 1.22D) : lift;
+            double eased = liftCurve * liftCurve * (3.0D - 2.0D * liftCurve);
             radius = coilRadius * 0.86D - eased * 0.10D;
             offsetX = Math.cos(angle * 0.72D) * radius;
             offsetZ = Math.sin(angle * 0.72D) * radius;
-            y = baseY + (topY - baseY) * eased + Math.sin(angle * 0.72D) * 0.16D;
+            y = baseY + (topY - baseY) * eased + Math.sin(angle * 0.72D) * coilWaveHeight;
         } else if (elapsed < 178) {
             // Hold at full extension while the coil tightens before the throw.
             double tighten = Mth.clamp((elapsed - 164) / 13.0D, 0.0D, 1.0D);
@@ -781,7 +810,9 @@ public class LongHorseEntity extends PathfinderMob {
             victim.setOnGround(true);
             victim.setXRot(grabbedTargetOriginalPitch);
             victim.hurtMarked = true;
-            victim.hurt(damageSources().mobAttack(this), 20.0F);
+            if (victim.hurt(damageSources().mobAttack(this), 80.0F)) {
+                triggerBloodRageAfterSlam(victim);
+            }
             spawnNeckSlamEffects(centerX, groundY, centerZ);
             playSound(SoundEvents.WARDEN_ROAR, 2.2F, 0.52F);
         }
@@ -798,9 +829,9 @@ public class LongHorseEntity extends PathfinderMob {
         forward = forward.normalize();
         Vec3 right = new Vec3(-forward.z, 0.0D, forward.x);
 
-        double centerX = getX() + forward.x * 1.10D;
-        double centerZ = getZ() + forward.z * 1.10D;
-        double groundY = getY() + 0.04D;
+        double centerX = grabbedTargetCenterX;
+        double centerZ = grabbedTargetCenterZ;
+        double groundY = grabbedTargetGroundY;
 
         victim.setNoGravity(true);
         victim.setDeltaMovement(Vec3.ZERO);
@@ -829,7 +860,9 @@ public class LongHorseEntity extends PathfinderMob {
             victim.setPos(centerX, groundY, centerZ);
             victim.setOnGround(true);
             victim.hurtMarked = true;
-            victim.hurt(damageSources().mobAttack(this), 12.0F);
+            if (victim.hurt(damageSources().mobAttack(this), 48.0F)) {
+                triggerBloodRageAfterSlam(victim);
+            }
             spawnNeckSlamEffects(centerX, groundY, centerZ);
         } else if (elapsed < 36) {
             victim.setPos(centerX, groundY, centerZ);
@@ -899,8 +932,10 @@ public class LongHorseEntity extends PathfinderMob {
         if (forward.lengthSqr() < 1.0E-4D) forward = new Vec3(0.0D, 0.0D, 1.0D);
         forward = forward.normalize();
         Vec3 right = new Vec3(-forward.z, 0.0D, forward.x);
-        double centerX = getX() + forward.x * 1.35D;
-        double centerZ = getZ() + forward.z * 1.35D;
+        // The victim remains at its capture point; the last neck sections reach
+        // back to it, rather than letting the skull carry the target.
+        double centerX = grabbedTargetCenterX;
+        double centerZ = grabbedTargetCenterZ;
         double turns = elapsed * 0.23D;
         double lift;
         double radius;
@@ -1011,7 +1046,7 @@ public class LongHorseEntity extends PathfinderMob {
                         Vec3 dive = toward.normalize().scale(0.95D + (elapsed - 12) * 0.055D);
                         move(MoverType.SELF, dive);
                         if (elapsed == 20) {
-                            target.hurt(damageSources().mobAttack(this), 5.0F);
+                            target.hurt(damageSources().mobAttack(this), 20.0F);
                             target.setDeltaMovement(toward.normalize().scale(0.55D)
                                     .add(0.0D, -0.75D, 0.0D));
                             target.hurtMarked = true;
@@ -1038,9 +1073,10 @@ public class LongHorseEntity extends PathfinderMob {
                 double progress = Mth.clamp(elapsed / 34.0D, 0.0D, 1.0D);
                 double angle = elapsed * 0.58D;
                 double radius = 0.95D - progress * 0.42D;
-                victim.setPos(getX() + forward.x * 1.15D + right.x * Math.cos(angle) * radius,
-                        getY() + 1.0D + progress * 3.8D,
-                        getZ() + forward.z * 1.15D + right.z * Math.cos(angle) * radius);
+                victim.setPos(grabbedTargetCenterX + right.x * Math.cos(angle) * radius,
+                        grabbedTargetGroundY + Math.max(0.65D, victim.getBbHeight() * 0.5D)
+                                + progress * 3.8D,
+                        grabbedTargetCenterZ + right.z * Math.cos(angle) * radius);
                 victim.setYRot(grabbedTargetOriginalYaw + (float)Math.sin(angle) * 22.0F);
                 victim.setXRot(grabbedTargetOriginalPitch + (float)Math.cos(angle * 0.7D) * 12.0F);
             } else {
@@ -1059,9 +1095,10 @@ public class LongHorseEntity extends PathfinderMob {
                 forward = getLookAngle();
                 right = new Vec3(-forward.z, 0.0D, forward.x);
                 double victimHeight = 1.2D + Math.sin(angle * 0.5D) * 0.45D;
-                victim.setPos(getX() + forward.x * 1.1D + right.x * 0.55D,
-                        getY() + victimHeight,
-                        getZ() + forward.z * 1.1D + right.z * 0.55D);
+                victim.setPos(grabbedTargetCenterX + right.x * 0.55D,
+                        grabbedTargetGroundY + Math.max(0.65D, victim.getBbHeight() * 0.5D)
+                                + Math.sin(angle * 0.5D) * 0.35D,
+                        grabbedTargetCenterZ + right.z * 0.55D);
                 victim.setYRot(grabbedTargetOriginalYaw + (float)(angle * 24.0D));
                 victim.setXRot(grabbedTargetOriginalPitch + (float)Math.sin(angle) * 18.0F);
             }
@@ -1118,8 +1155,11 @@ public class LongHorseEntity extends PathfinderMob {
             double bob = Math.sin(elapsed * 0.32D) * 0.12D;
             living.setDeltaMovement(Vec3.ZERO);
             living.fallDistance = 0.0F;
-            living.setPos(getX() + forward.x * 1.05D,
-                    getY() + lift + bob, getZ() + forward.z * 1.05D);
+            double sway = Math.sin(elapsed * 0.38D) * Math.max(0.12D, living.getBbWidth() * 0.20D);
+            Vec3 right = new Vec3(-forward.z, 0.0D, forward.x);
+            living.setPos(grabbedTargetCenterX + right.x * sway,
+                    grabbedTargetGroundY + lift + bob,
+                    grabbedTargetCenterZ + right.z * sway);
             living.hurtMarked = true;
             if (type == 11 && elapsed > 7 && elapsed < 23) {
                 move(MoverType.SELF, new Vec3(0.0D, 0.075D, 0.0D));
@@ -1127,6 +1167,8 @@ public class LongHorseEntity extends PathfinderMob {
         } else if (elapsed == 25) {
             double horizontal = type == 11 ? 1.75D : 1.15D;
             double vertical = type == 11 ? -0.95D : 0.72D;
+            living.setPos(grabbedTargetCenterX, grabbedTargetGroundY + 0.12D,
+                    grabbedTargetCenterZ);
             living.setDeltaMovement(forward.x * horizontal, vertical,
                     forward.z * horizontal);
             living.fallDistance = 0.0F;
