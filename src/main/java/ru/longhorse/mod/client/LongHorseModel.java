@@ -468,6 +468,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 9 -> prep * 1.2F - hit * 2.4F + (float)Math.sin(hit * 9.0F) * 0.8F;
             case 10 -> -prep * 1.8F + hit * 1.4F - recover * 0.7F;
             case 11 -> prep * 2.2F - hit * 4.2F + recover * 1.0F;
+            case 12 -> prep * 2.8F - hit * 5.2F + recover * 1.4F;
             default -> 0.0F;
         };
     }
@@ -485,6 +486,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 9 -> -prep * 0.48F + hit * 0.86F - recover * 0.28F;
             case 10 -> prep * 0.72F - hit * 0.42F + recover * 0.20F;
             case 11 -> -prep * 0.82F + hit * 1.42F - recover * 0.30F;
+            case 12 -> prep * 0.92F - hit * 1.72F + recover * 0.24F;
             default -> 0.0F;
         };
     }
@@ -500,6 +502,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 9 -> side * (prep * 0.52F - hit * 0.72F + recover * 0.24F);
             case 10 -> side * (prep * 0.16F + hit * 0.30F);
             case 11 -> side * (prep * 0.32F - hit * 0.48F);
+            case 12 -> side * (prep * 0.62F - hit * 0.98F + recover * 0.26F);
             default -> 0.0F;
         };
     }
@@ -514,6 +517,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 9 -> side * (prep * 0.30F + hit * 0.58F);
             case 10 -> side * (prep * 0.18F - hit * 0.34F);
             case 11 -> side * (prep * 0.12F + hit * 0.62F);
+            case 12 -> side * (prep * 0.28F + hit * 0.92F - recover * 0.18F);
             default -> 0.0F;
         };
     }
@@ -536,6 +540,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 9 -> (float)Math.sin(progress * Math.PI * 3.0F) * (prep * 0.30F + hit * 0.72F);
             case 10 -> front * (prep * 0.54F - hit * 0.88F) * (1.0F - progress * 0.45F);
             case 11 -> front * (-prep * 0.42F + hit * 1.22F) + middle * hit * 0.38F;
+            case 12 -> front * (-prep * 0.72F + hit * 1.30F)
+                    + traveling * (prep * 0.46F + hit * 0.62F) * (1.0F - progress * 0.55F);
             default -> 0.0F;
         };
     }
@@ -835,6 +841,20 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             float targetY = randomNeckAngle(progress, seed, 1)
                     + waveMask * smoothNoise(progress * spatialScale * 1.1F,
                     ageInTicks / (timeScale * 0.69F), seed ^ 0x2468ACE0) * 0.12F;
+
+            // Attack 12 coils the first length of the neck around the victim.
+            // Three traveling loops tighten during the lift and release after impact.
+            if (attackType == 12) {
+                float wrapActive = smoothstep((attack - 0.03F) / 0.18F)
+                        * (1.0F - smoothstep((attack - 0.58F) / 0.18F));
+                float wrapRegion = smoothstep(progress / 0.003F)
+                        * (1.0F - smoothstep((progress - 0.040F) / 0.018F));
+                float wrapPhase = (progress / 0.040F) * (float)Math.PI * 6.0F
+                        - attack * (float)Math.PI * 7.0F;
+                float wrapAmount = wrapActive * wrapRegion * 0.82F;
+                targetX += (float)Math.cos(wrapPhase) * wrapAmount;
+                targetZ += (float)Math.sin(wrapPhase) * wrapAmount;
+            }
 
             // Convert smoothly varying absolute target angles into local joint
             // deltas so rotations accumulate along the chain without snapping.
