@@ -54,6 +54,8 @@ public class LongHorseEntity extends PathfinderMob {
     private int lungeCooldown = 0;
     private int ticksSinceDamage = 1000;
     private boolean grabbedTargetHadNoGravity;
+    private float grabbedTargetOriginalYaw;
+    private float grabbedTargetOriginalPitch;
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -427,7 +429,11 @@ public class LongHorseEntity extends PathfinderMob {
             entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_LENGTH);
             boolean grabsTarget = next >= 10 && next <= 13;
             entityData.set(GRABBED_TARGET_ID, grabsTarget ? target.getId() : -1);
-            if (grabsTarget) grabbedTargetHadNoGravity = livingTarget.isNoGravity();
+            if (grabsTarget) {
+                grabbedTargetHadNoGravity = livingTarget.isNoGravity();
+                grabbedTargetOriginalYaw = livingTarget.getYRot();
+                grabbedTargetOriginalPitch = livingTarget.getXRot();
+            }
         }
         return hit;
     }
@@ -526,46 +532,81 @@ public class LongHorseEntity extends PathfinderMob {
         Vec3 right = new Vec3(-forward.z, 0.0D, forward.x);
         double centerX = getX() + forward.x * 1.35D;
         double centerZ = getZ() + forward.z * 1.35D;
-        double liftProgress = Mth.clamp(elapsed / 37.0D, 0.0D, 1.0D);
-        double lift = 0.35D + liftProgress * 3.15D;
-        double turns = elapsed * 0.19D;
-        double radius = 0.78D - liftProgress * 0.20D;
+        double turns = elapsed * 0.23D;
+        double lift;
+        double radius;
+        double orbit;
+
+        // First the neck catches the victim at ground level, then visibly
+        // cinches tight before the long upward lift begins.
+        if (elapsed < 8) {
+            double catchProgress = elapsed / 7.0D;
+            lift = 0.35D + catchProgress * 0.18D;
+            radius = 0.92D - catchProgress * 0.20D;
+            orbit = 1.0D;
+        } else if (elapsed < 15) {
+            double squeeze = (elapsed - 8) / 6.0D;
+            lift = 0.53D + squeeze * 0.25D;
+            radius = 0.72D - squeeze * 0.38D;
+            orbit = 1.0D - squeeze * 0.45D;
+        } else {
+            double liftProgress = Mth.clamp((elapsed - 14) / 23.0D, 0.0D, 1.0D);
+            lift = 0.78D + liftProgress * 2.72D;
+            radius = 0.34D;
+            orbit = 0.55D;
+        }
 
         victim.setNoGravity(true);
         victim.setDeltaMovement(Vec3.ZERO);
         victim.fallDistance = 0.0F;
 
         if (elapsed < 39) {
-            double sway = Math.sin(turns) * radius;
-            double depth = Math.cos(turns) * 0.22D;
+            // The captive twists and bucks inside the coil. The small offset
+            // is intentionally constrained so the player remains inside it.
+            double struggle = elapsed >= 8 && elapsed < 36
+                    ? Math.sin(elapsed * 1.07D) : 0.0D;
+            double sway = Math.sin(turns) * radius * orbit
+                    + struggle * 0.10D;
+            double depth = Math.cos(turns) * 0.18D;
             victim.setPos(centerX + right.x * sway + forward.x * depth,
                     getY() + lift, centerZ + right.z * sway + forward.z * depth);
+            float struggleYaw = elapsed >= 8 && elapsed < 36
+                    ? (float)(struggle * 17.0D) : 0.0F;
+            float strugglePitch = elapsed >= 8 && elapsed < 36
+                    ? (float)(Math.cos(elapsed * 0.91D) * 8.0D) : 0.0F;
+            victim.setYRot(grabbedTargetOriginalYaw + struggleYaw);
+            victim.setYBodyRot(grabbedTargetOriginalYaw + struggleYaw);
+            victim.setYHeadRot(grabbedTargetOriginalYaw + struggleYaw);
+            victim.setXRot(grabbedTargetOriginalPitch + strugglePitch);
             victim.setOnGround(false);
             victim.hurtMarked = true;
-            if (elapsed % 8 == 0 && level() instanceof ServerLevel serverLevel) {
+            if ((elapsed == 7 || elapsed == 14 || elapsed % 8 == 0)
+                    && level() instanceof ServerLevel serverLevel) {
                 serverLevel.sendParticles(ParticleTypes.POOF,
-                        centerX, getY() + lift, centerZ, 3, 0.22D, 0.22D, 0.22D, 0.015D);
+                        centerX, getY() + lift, centerZ, elapsed == 14 ? 8 : 4,
+                        0.30D, 0.24D, 0.30D, 0.025D);
             }
         } else if (elapsed < ATTACK_ANIMATION_LENGTH - 1) {
-            // Keep the victim attached to the neck during recovery and lower
-            // them smoothly instead of releasing them in mid-air.
+            // Keep the victim attached during recovery and lower them smoothly.
             double release = Mth.clamp((elapsed - 38) / 9.0D, 0.0D, 1.0D);
             double easedRelease = release * release * (3.0D - 2.0D * release);
             double releaseHeight = 3.50D * (1.0D - easedRelease) + 0.12D;
-            double sway = Math.sin(turns) * radius * (1.0D - easedRelease);
             victim.setNoGravity(true);
             victim.setDeltaMovement(Vec3.ZERO);
             victim.fallDistance = 0.0F;
-            victim.setPos(centerX + right.x * sway,
-                    getY() + releaseHeight, centerZ);
+            victim.setPos(centerX, getY() + releaseHeight, centerZ);
             victim.setOnGround(false);
             victim.hurtMarked = true;
         } else {
-            // End the grab at ground level with no accumulated fall velocity.
+            // Release with the original orientation and no accumulated fall velocity.
             victim.setNoGravity(grabbedTargetHadNoGravity);
             victim.setDeltaMovement(Vec3.ZERO);
             victim.fallDistance = 0.0F;
             victim.setPos(centerX, getY() + 0.12D, centerZ);
+            victim.setYRot(grabbedTargetOriginalYaw);
+            victim.setYBodyRot(grabbedTargetOriginalYaw);
+            victim.setYHeadRot(grabbedTargetOriginalYaw);
+            victim.setXRot(grabbedTargetOriginalPitch);
             victim.setOnGround(true);
             victim.hurtMarked = true;
             entityData.set(GRABBED_TARGET_ID, -1);
