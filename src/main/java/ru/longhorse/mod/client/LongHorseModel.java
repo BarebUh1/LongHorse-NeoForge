@@ -893,9 +893,15 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         head.xRot = lerp(naturalHeadPitch, flightHeadPitch, smoothstep(flight));
         head.yRot += deepExhale * 0.075F
                 + attack * attackYaw(attackType, anticipation, impact, recovery);
+        float preSlamRoar = attackType == 18
+                ? smoothstep((attack - 0.015F) / 0.08F)
+                    * (1.0F - smoothstep((attack - 0.22F) / 0.12F)) : 0.0F;
         head.zRot = (float)Math.sin(time * 0.23F + personality * 3.0F) * 0.045F
-                + attack * attackRoll(attackType, anticipation, impact, recovery);
-        head.xRot += attack * attackPitch(attackType, anticipation, impact, recovery);
+                + attack * attackRoll(attackType, anticipation, impact, recovery)
+                + preSlamRoar * (float)Math.sin(ageInTicks * 0.9F) * 0.10F;
+        head.xRot += attack * attackPitch(attackType, anticipation, impact, recovery)
+                - preSlamRoar * 0.24F;
+        head.yRot += preSlamRoar * (float)Math.sin(ageInTicks * 0.62F) * 0.12F;
         // The long nasal tip and nostrils have their own tiny bone-joint motion:
         // a breathing flex while calm, stronger tremor and recoil while enraged.
         float muzzleBreath = (float)Math.sin(time * 0.78F + personality * 11.0F);
@@ -1096,6 +1102,14 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float previousX = 0.0F;
         float previousY = 0.0F;
         float previousZ = 0.0F;
+        // Match the visible coil radius to the captive's actual dimensions.
+        // This reduces the impression that vertebrae clip through larger mobs.
+        net.minecraft.world.entity.Entity captive = entity.getGrabbedTargetId() >= 0
+                ? entity.level().getEntity(entity.getGrabbedTargetId()) : null;
+        float captiveWidth = captive == null ? 0.6F : captive.getBbWidth();
+        float captiveHeight = captive == null ? 1.8F : captive.getBbHeight();
+        float captiveCoilScale = clamp((captiveWidth + 0.55F) / 1.15F, 0.82F, 1.75F);
+        float captiveVerticalScale = clamp(captiveHeight / 1.8F, 0.75F, 1.65F);
 
         for (int i = 0; i < neck.length; i++) {
             float progress = i / (float)(SEGMENTS - 1);
@@ -1297,9 +1311,11 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 float dive = smoothstep((attack - 0.745F) / 0.12F)
                         * (1.0F - smoothstep((attack - 0.895F) / 0.06F));
                 float recoveryWave = smoothstep((attack - 0.875F) / 0.11F);
-                float coilPhase = progress * 62.0F - attack * 34.0F;
+                float coilPhase = progress * (62.0F / captiveCoilScale) - attack * 34.0F;
                 float coilWave = (float)Math.sin(coilPhase);
                 float spiralWave = (float)Math.cos(coilPhase * 0.82F);
+                float captiveFit = lerp(1.0F, captiveCoilScale, distal);
+                float captiveLiftFit = lerp(1.0F, captiveVerticalScale, distal);
 
                 // A moving extension wave pushes the tip outward, then the end
                 // coils around the captive while the proximal neck follows through.
@@ -1307,12 +1323,14 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 targetY = lerp(targetY, 0.0F, reach * reachFront * 0.78F);
                 targetZ += reach * reachFront * coilWave * 0.12F;
                 targetX += distal * (wrap * (0.72F + coilWave * 0.24F)
-                        + lift * 0.34F + tighten * 0.54F - dive * 1.62F
+                        * captiveFit + lift * 0.34F + tighten * 0.54F - dive * 1.62F
                         + recoveryWave * 0.18F);
-                targetY += distal * (wrap * coilWave * 0.54F
-                        + lift * spiralWave * 0.28F + tighten * coilWave * 0.22F);
-                targetZ += distal * (wrap * spiralWave * 0.78F
-                        + lift * coilWave * 0.34F + tighten * spiralWave * 0.32F
+                targetY += distal * (wrap * coilWave * 0.54F * captiveLiftFit
+                        + lift * spiralWave * 0.28F * captiveLiftFit
+                        + tighten * coilWave * 0.22F);
+                targetZ += distal * (wrap * spiralWave * 0.78F * captiveFit
+                        + lift * coilWave * 0.34F * captiveFit
+                        + tighten * spiralWave * 0.32F * captiveFit
                         - dive * coilWave * 0.42F);
                 // The descending snap travels backward along the neck like a whip.
                 float slamFront = smoothstep((progress - (1.0F - dive * 1.12F)) / 0.18F);
