@@ -795,7 +795,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
     public void renderRageGlow(com.mojang.blaze3d.vertex.PoseStack poseStack,
                                com.mojang.blaze3d.vertex.VertexConsumer consumer,
-                               int packedOverlay, float intensity) {
+                               int packedOverlay, float intensity, boolean secondPhase) {
         // A cold ivory-blue light remains deep inside the hollow sockets even
         // when calm; rage drives it toward an intense, almost white flare.
         float socketIntensity = 0.16F + Math.min(1.0F, intensity) * 0.78F;
@@ -804,7 +804,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         socketGlow.render(poseStack, consumer, 15728880, packedOverlay, socketColor);
         if (intensity <= 0.025F) return;
         int alpha = (int)(Math.min(1.0F, intensity) * 255.0F);
-        int glowColor = (alpha << 24) | (255 << 16) | (9 << 8) | 2;
+        int glowColor = secondPhase
+                ? (alpha << 24) | (255 << 16) | (2 << 8) | 24
+                : (alpha << 24) | (255 << 16) | (9 << 8) | 2;
         rageGlow.render(poseStack, consumer, 15728880, packedOverlay, glowColor);
     }
 
@@ -817,7 +819,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float movement = entity.isFlying() ? 0.85F : (float)Math.min(1.0D,
                 entity.getDeltaMovement().horizontalDistance() * 2.0D);
         float chase = entity.getRageBlend();
-        rageGlow.visible = chase > 0.025F;
+        float phaseBlend = entity.isSecondPhase() ? 1.0F : 0.0F;
+        rageGlow.visible = chase > 0.025F || phaseBlend > 0.0F;
         socketGlow.visible = true;
         float repairBlend = entity.isBoneRepairing() ? 1.0F : 0.0F;
         float flight = entity.getFlightBlend();
@@ -864,13 +867,15 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float personality = random01(seed, 7, 17);
         float spatialScale = 4.0F + random01(seed, 3, 5) * 6.0F;
         float timeScale = 55.0F + random01(seed, 5, 9) * 95.0F;
-        float motionSpeed = 0.70F + personality * 0.60F + chase * 1.65F;
+        float motionSpeed = 0.70F + personality * 0.60F + chase * 1.65F
+                + phaseBlend * 1.15F;
 
         // Enlarge the skull uniformly while preserving its existing UV layout.
         // Its pivot remains independent, so the neck will not inherit this scale.
-        head.xScale = 1.32F;
-        head.yScale = 1.32F;
-        head.zScale = 1.32F;
+        float phaseSkullScale = 1.32F + phaseBlend * 0.08F;
+        head.xScale = phaseSkullScale;
+        head.yScale = phaseSkullScale;
+        head.zScale = phaseSkullScale;
 
         // The skull freely looks around on its own pivot.
         headAxis.y = 10.0F + (float)Math.sin(time * 0.72F + personality) * 0.65F
@@ -917,7 +922,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 + preSlamRoar * (float)Math.sin(ageInTicks * 0.9F) * 0.10F;
         head.xRot += attack * attackPitch(attackType, anticipation, impact, recovery)
                 - preSlamRoar * 0.24F;
-        head.yRot += preSlamRoar * (float)Math.sin(ageInTicks * 0.62F) * 0.12F;
+        head.yRot += preSlamRoar * (float)Math.sin(ageInTicks * 0.62F) * 0.12F
+                + phaseBlend * (float)Math.sin(ageInTicks * 0.31F) * 0.055F;
         // A damped head spring removes snapping when the skull changes aim or
         // reverses direction during a grab. Each axis has its own restrained inertia.
         if (!neckInertia.headInitialized) {
@@ -1351,6 +1357,28 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 targetY += constrict * coilRegion * cinchWave * 0.22F;
             }
 
+            if (attackType == 19) {
+                // Tail-end whip: the rear quarter compresses, snaps sideways, then
+                // carries a delayed ripple back toward the middle of the neck.
+                float windup = smoothstep((attack - 0.04F) / 0.22F)
+                        * (1.0F - smoothstep((attack - 0.37F) / 0.12F));
+                float strike = smoothstep((attack - 0.31F) / 0.10F)
+                        * (1.0F - smoothstep((attack - 0.68F) / 0.14F));
+                float recovery = smoothstep((attack - 0.64F) / 0.20F);
+                float tailRegion = smoothstep((progress - 0.64F) / 0.10F)
+                        * (1.0F - smoothstep((progress - 0.998F) / 0.002F));
+                float phase = (progress - 0.64F) * 21.0F - attack * 18.0F;
+                float travelling = (float)Math.sin(phase);
+                float lateralSnap = (float)Math.cos(phase * 0.82F);
+                float whipPower = strike * (1.0F + phaseBlend * 0.55F);
+                targetX += tailRegion * (windup * 0.44F - whipPower * 0.92F
+                        + recovery * 0.12F) + tailRegion * travelling * whipPower * 0.22F;
+                targetY += tailRegion * (windup * 0.38F + whipPower * lateralSnap * 0.72F);
+                targetZ += tailRegion * (windup * 0.52F
+                        + whipPower * (float)Math.sin(attack * Math.PI * 2.0F) * 1.15F
+                        + recovery * travelling * 0.16F);
+            }
+
             if (attackType == 18) {
                 // The lunge travels from the skull toward the far end of the chain.
                 // Each successive section straightens a moment after the previous one.
@@ -1402,7 +1430,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             float distanceFromSkull = smoothstep(progress / 0.78F);
             float stiffness = lerp(0.22F, 0.075F, distanceFromSkull);
             float velocityRetention = lerp(0.70F, 0.88F, distanceFromSkull);
-            float maxAngularSpeed = lerp(0.18F, 0.050F, distanceFromSkull);
+            float maxAngularSpeed = lerp(0.18F, 0.050F, distanceFromSkull)
+                    + phaseBlend * lerp(0.035F, 0.018F, distanceFromSkull);
             float attackDrive = smoothstep((attack - 0.08F) / 0.28F);
             stiffness = lerp(stiffness, 0.26F, attackDrive * 0.48F);
             maxAngularSpeed = lerp(maxAngularSpeed, 0.22F, attackDrive * 0.48F);
