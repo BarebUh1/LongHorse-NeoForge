@@ -102,7 +102,7 @@ public class LongHorseEntity extends PathfinderMob {
     public static AttributeSupplier.Builder createAttributes() {
         return PathfinderMob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 640.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.52D)
+                .add(Attributes.MOVEMENT_SPEED, 2.08D)
                 .add(Attributes.FOLLOW_RANGE, 256.0D)
                 .add(Attributes.ATTACK_DAMAGE, 64.0D)
                 .add(Attributes.ATTACK_KNOCKBACK, 12.0D)
@@ -133,8 +133,8 @@ public class LongHorseEntity extends PathfinderMob {
 
     @Override
     protected void registerGoals() {
-        this.goalSelector.addGoal(1, new LongHorseMeleeGoal(this, 1.45D, true));
-        this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 1.0D));
+        this.goalSelector.addGoal(1, new LongHorseMeleeGoal(this, 0.24D, true));
+        this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.22D));
         this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 16.0F));
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
     }
@@ -323,7 +323,7 @@ public class LongHorseEntity extends PathfinderMob {
                 setTarget(null);
                 entityData.set(THREAT_TARGET_ID, -1);
                 playSound(SoundEvents.WARDEN_ROAR, 2.8F, 0.62F);
-                getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(isSecondPhase() ? 0.86D : 0.52D);
+                getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(isSecondPhase() ? 4.16D : 2.08D);
                 getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(isSecondPhase() ? 96.0D : 64.0D);
                 net.minecraft.network.chat.Component ended =
                         net.minecraft.network.chat.Component.literal(
@@ -503,7 +503,7 @@ public class LongHorseEntity extends PathfinderMob {
                     .orElse(null);
             if (threat != null) {
                 setTarget(threat);
-                if (distanceToSqr(threat) > 3.0D) getNavigation().moveTo(threat, 1.35D);
+                if (distanceToSqr(threat) > 3.0D) getNavigation().moveTo(threat, 0.24D);
             } else if (getTarget() instanceof Monster) {
                 setTarget(null);
             }
@@ -512,7 +512,7 @@ public class LongHorseEntity extends PathfinderMob {
         if (isFollowing() && !isStaying() && owner != null && getTarget() == null) {
             if (distanceToSqr(owner) > 9.0D) {
                 if (getNavigation().isDone() || tickCount % 10 == 0) {
-                    getNavigation().moveTo(owner, 1.25D);
+                    getNavigation().moveTo(owner, 0.22D);
                 }
             } else {
                 getNavigation().stop();
@@ -526,7 +526,7 @@ public class LongHorseEntity extends PathfinderMob {
                 && getAttackTicks() == 0) {
             if (distanceToSqr(pursuitTarget) > 8.0D) {
                 if (getNavigation().isDone() || tickCount % 20 == 0) {
-                    getNavigation().moveTo(pursuitTarget, isSecondPhase() ? 1.45D : 1.20D);
+                    getNavigation().moveTo(pursuitTarget, isSecondPhase() ? 0.30D : 0.24D);
                 }
             } else if (getNavigation().isInProgress()) {
                 getNavigation().stop();
@@ -593,9 +593,9 @@ public class LongHorseEntity extends PathfinderMob {
         rageTicks = 20 * 30;
         entityData.set(RAGE_BLEND, 1.0F);
         entityData.set(THREAT_TARGET_ID, attacker.getId());
-        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(isSecondPhase() ? 0.86D : 0.72D);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(isSecondPhase() ? 4.16D : 3.28D);
         if (isSecondPhase()) getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(96.0D);
-        getNavigation().moveTo(attacker, isSecondPhase() ? 1.45D : 1.20D);
+        getNavigation().moveTo(attacker, isSecondPhase() ? 0.30D : 0.24D);
 
         // Avoid flooding chat and replaying the roar on every damage tick.
         if (threatMessageCooldown <= 0) {
@@ -688,7 +688,7 @@ public class LongHorseEntity extends PathfinderMob {
         entityData.set(RAGE_BLEND, 1.0F);
         setAggressive(true);
         rageTicks = Math.max(rageTicks, 20 * 45);
-        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.86D);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(4.16D);
         getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(96.0D);
         farEndSlamCooldown = Math.min(farEndSlamCooldown, 90);
         airAttackCooldown = Math.min(airAttackCooldown, 35);
