@@ -389,8 +389,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 float x = sideOffset + irregular * 0.14F;
                 float z = -5.0F - tooth * 0.70F
                         + (float)Math.sin(tooth * 1.73F + row) * 0.20F;
-                boolean fang = tooth == 5 || tooth == 18;
-                boolean broken = tooth == 8 || tooth == 13 || (row == 1 && tooth == 16);
+                boolean fang = tooth == 5 || tooth == 15;
+                boolean broken = tooth == 8 || tooth == 13 || (row == 1 && tooth == 14);
                 float height = fang ? 2.45F + Math.abs(irregular) * 0.35F
                         : broken ? 0.72F + Math.abs(irregular) * 0.24F
                         : 1.15F + (irregular + 1.0F) * 0.38F;
