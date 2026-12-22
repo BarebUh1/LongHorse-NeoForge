@@ -14,6 +14,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.FlyingMob;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
@@ -53,6 +54,10 @@ public class LongHorseEntity extends PathfinderMob {
     private int rageTicks = 0;
     private int lungeCooldown = 0;
     private int airAttackCooldown = 60;
+    private int airborneTargetTicks = 0;
+    private int groundedTargetTicks = 0;
+    private boolean automaticFlight = false;
+    private boolean flightManuallyDisabled = false;
     private int ticksSinceDamage = 1000;
     private boolean grabbedTargetHadNoGravity;
     private float grabbedTargetOriginalYaw;
@@ -110,6 +115,65 @@ public class LongHorseEntity extends PathfinderMob {
         this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 1.0D));
         this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 16.0F));
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
+    }
+
+    /**
+     * Detects true flight (elytra/creative flight, vanilla flying mobs, or
+     * no-gravity hovering entities) without mistaking an ordinary jump for flight.
+     */
+    private boolean isOpponentFlying(LivingEntity opponent) {
+        if (opponent instanceof Player player
+                && (player.getAbilities().flying || player.isFallFlying())) {
+            return true;
+        }
+        if (opponent instanceof FlyingMob || opponent.isNoGravity()) {
+            return true;
+        }
+        // Some modded flyers hover with gravity enabled but almost no vertical
+        // speed. Require them to be clearly airborne before treating this as flight.
+        return !opponent.onGround()
+                && Math.abs(opponent.getDeltaMovement().y) < 0.035D;
+    }
+
+    /**
+     * Automatically lifts the horse when its current enemy takes to the air.
+     * A short grace period avoids reacting to a single jump; landing also uses
+     * a delay so brief altitude changes do not repeatedly toggle flight.
+     */
+    private void updateAutomaticFlightForTarget() {
+        LivingEntity opponent = getTarget();
+        boolean opponentFlying = opponent != null && opponent.isAlive()
+                && isOpponentFlying(opponent);
+
+        if (opponentFlying) {
+            groundedTargetTicks = 0;
+            if (isStaying() || flightManuallyDisabled) {
+                airborneTargetTicks = 0;
+                return;
+            }
+            airborneTargetTicks = Math.min(airborneTargetTicks + 1, 8);
+            if (!isFlying() && airborneTargetTicks >= 4) {
+                entityData.set(FLYING, true);
+                entityData.set(FOLLOWING, true);
+                entityData.set(STAYING, false);
+                getNavigation().stop();
+                automaticFlight = true;
+            }
+            return;
+        }
+
+        airborneTargetTicks = 0;
+        groundedTargetTicks = Math.min(groundedTargetTicks + 1, 24);
+        if (automaticFlight && groundedTargetTicks >= 20) {
+            entityData.set(FLYING, false);
+            automaticFlight = false;
+            groundedTargetTicks = 0;
+        }
+        // A manual flight-off choice is respected while the same target stays
+        // airborne, but expires once the target has remained grounded or gone.
+        if (groundedTargetTicks >= 20) {
+            flightManuallyDisabled = false;
+        }
     }
 
     @Override
@@ -202,6 +266,7 @@ public class LongHorseEntity extends PathfinderMob {
             }
             return;
         }
+        updateAutomaticFlightForTarget();
         float blend = getFlightBlend();
         float nextBlend = isFlying() ? Math.min(1.0F, blend + 0.045F)
                 : Math.max(0.0F, blend - 0.035F);
@@ -884,6 +949,10 @@ public class LongHorseEntity extends PathfinderMob {
     }
 
     public void setFlying(boolean value) {
+        automaticFlight = false;
+        flightManuallyDisabled = !value;
+        airborneTargetTicks = 0;
+        if (!value) groundedTargetTicks = 0;
         entityData.set(FLYING, value);
         if (value) {
             setFollowing(true);
@@ -893,6 +962,8 @@ public class LongHorseEntity extends PathfinderMob {
     }
 
     public void setFollowing(boolean value) {
+        if (value) flightManuallyDisabled = false;
+        automaticFlight = false;
         entityData.set(FOLLOWING, value);
         if (!value) entityData.set(FLYING, false);
         if (value) {
@@ -903,6 +974,8 @@ public class LongHorseEntity extends PathfinderMob {
     }
 
     public void setStaying(boolean value) {
+        automaticFlight = false;
+        airborneTargetTicks = 0;
         entityData.set(STAYING, value);
         if (value) {
             entityData.set(FOLLOWING, false);
