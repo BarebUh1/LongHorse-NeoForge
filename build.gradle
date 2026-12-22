@@ -143,13 +143,13 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
         paintTile(96, 0, 28, 18, 'bone', 404)
 
         // Cranium, nasal bridge, muzzle, jaw, cheek plates and brow ridges.
-        paintTile(0, 18, 32, 15, 'bone', 405)
+        paintTile(0, 18, 32, 19, 'bone', 405)
         paintTile(34, 18, 32, 15, 'bone', 406)
-        paintTile(68, 18, 28, 11, 'bone', 407)
+        paintTile(68, 18, 28, 13, 'bone', 407)
         paintTile(0, 36, 12, 7, 'socket', 408)
         paintTile(14, 36, 4, 3, 'tooth', 409)
-        paintTile(20, 36, 18, 10, 'bone', 410)
-        paintTile(40, 36, 20, 10, 'bone', 411)
+        paintTile(20, 36, 18, 19, 'bone', 410)
+        paintTile(40, 36, 20, 13, 'bone', 411)
         paintTile(0, 48, 12, 6, 'nostril', 412)
         paintTile(20, 48, 24, 12, 'bone', 413)
         paintTile(84, 36, 16, 14, 'mane', 414)
@@ -251,7 +251,7 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
         // Fine branching cracks and mineral speckles on old bone.
         def boneTiles = [[0,0,28,18],[32,0,28,18],[64,0,28,18],[96,0,28,18],
                          [0,18,32,15],[34,18,32,15],[68,18,28,11],
-                         [20,36,18,10],[40,36,20,10],[20,48,24,12],[100,36,24,14],
+                         [20,36,18,19],[40,36,20,13],[20,48,24,12],[100,36,24,14],
                          [72,72,20,10],[72,82,20,8],
                          [0,60,36,36],[36,60,36,36],[68,52,40,38],
                          [96,72,10,9],[88,88,10,10],[96,100,10,9]]
