@@ -671,8 +671,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                                com.mojang.blaze3d.vertex.VertexConsumer consumer,
                                int packedOverlay, float intensity) {
         if (intensity <= 0.025F) return;
-        rageGlow.render(poseStack, consumer, 15728880, packedOverlay,
-                1.0F, 0.035F, 0.008F, Math.min(1.0F, intensity));
+        int alpha = (int)(Math.min(1.0F, intensity) * 255.0F);
+        int glowColor = (alpha << 24) | (255 << 16) | (9 << 8) | 2;
+        rageGlow.render(poseStack, consumer, 15728880, packedOverlay, glowColor);
     }
 
     @Override
