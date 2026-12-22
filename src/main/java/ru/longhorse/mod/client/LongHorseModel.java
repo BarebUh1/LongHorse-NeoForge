@@ -582,7 +582,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 ? (float)Math.sin((32 - entity.getPetTicks()) / 32.0F * Math.PI) : 0.0F;
         float movement = entity.isFlying() ? 0.85F : (float)Math.min(1.0D,
                 entity.getDeltaMovement().horizontalDistance() * 2.0D);
-        float chase = entity.getThreatTargetId() >= 0 ? 1.0F : 0.0F;
+        float chase = entity.getRageBlend();
         float flight = entity.getFlightBlend();
         float rush = entity.getFlightRush();
         float attack = entity.getAttackProgress();
