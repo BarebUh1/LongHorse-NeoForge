@@ -57,6 +57,9 @@ public class LongHorseEntity extends PathfinderMob {
     private boolean grabbedTargetHadNoGravity;
     private float grabbedTargetOriginalYaw;
     private float grabbedTargetOriginalPitch;
+    private double aerialOrbitCenterX;
+    private double aerialOrbitCenterY;
+    private double aerialOrbitCenterZ;
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -252,6 +255,11 @@ public class LongHorseEntity extends PathfinderMob {
                 grabbedTargetHadNoGravity = airTarget.isNoGravity();
                 grabbedTargetOriginalYaw = airTarget.getYRot();
                 grabbedTargetOriginalPitch = airTarget.getXRot();
+            }
+            if (aerialType == 17) {
+                aerialOrbitCenterX = airTarget.getX();
+                aerialOrbitCenterY = airTarget.getY();
+                aerialOrbitCenterZ = airTarget.getZ();
             }
             airAttackCooldown = 150;
             playSound(aerialType == 16 ? SoundEvents.WARDEN_SONIC_BOOM
@@ -708,9 +716,9 @@ public class LongHorseEntity extends PathfinderMob {
                 double angle = elapsed * 0.48D;
                 double radius = 4.2D - progress * 2.1D;
                 double orbitY = 1.8D + Math.sin(angle * 0.5D) * 0.55D;
-                setPos(victim.getX() + Math.cos(angle) * radius,
-                        victim.getY() + orbitY,
-                        victim.getZ() + Math.sin(angle) * radius);
+                setPos(aerialOrbitCenterX + Math.cos(angle) * radius,
+                        aerialOrbitCenterY + orbitY,
+                        aerialOrbitCenterZ + Math.sin(angle) * radius);
                 float orbitYaw = (float)(Mth.atan2(-Math.cos(angle), Math.sin(angle))
                         * (180.0D / Math.PI));
                 setYRot(orbitYaw);
