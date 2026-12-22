@@ -47,7 +47,7 @@ public class LongHorseEntity extends PathfinderMob {
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
-        setNoGravity(true);
+        setNoGravity(false);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -83,8 +83,10 @@ public class LongHorseEntity extends PathfinderMob {
 
     @Override
     public void tick() {
+        // Use normal Minecraft gravity while walking; disable it only for
+        // the explicitly controlled 3D flight mode.
+        setNoGravity(isFlying());
         super.tick();
-        setNoGravity(true);
         if (level().isClientSide) {
             if (getThreatTargetId() >= 0 && tickCount % 2 == 0) {
                 DustParticleOptions rageDust = new DustParticleOptions(new Vector3f(0.78F, 0.015F, 0.025F), 1.15F);
@@ -186,9 +188,6 @@ public class LongHorseEntity extends PathfinderMob {
             return;
         }
 
-        if (getDeltaMovement().y != 0.0D) {
-            setDeltaMovement(getDeltaMovement().x, 0.0D, getDeltaMovement().z);
-        }
         if (isGuarding() && owner != null) {
             Monster threat = level().getEntitiesOfClass(Monster.class, getBoundingBox().inflate(20.0D),
                     mob -> mob.isAlive() && mob.distanceToSqr(owner) <= 196.0D)
