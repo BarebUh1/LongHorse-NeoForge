@@ -600,7 +600,6 @@ public class LongHorseEntity extends PathfinderMob {
     }
 
     @Override
-    @Override
     public boolean doHurtTarget(Entity target) {
         if (!(target instanceof LivingEntity livingTarget) || !livingTarget.isAlive()) {
             return false;
