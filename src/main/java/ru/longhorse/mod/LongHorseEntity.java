@@ -241,8 +241,12 @@ public class LongHorseEntity extends PathfinderMob {
         }
 
         @Override
-        protected double getAttackReachSqr(LivingEntity target) {
-            return Math.max(super.getAttackReachSqr(target), 25.0D);
+        protected boolean canPerformAttack(LivingEntity target) {
+            // Preserve the vanilla cooldown and line-of-sight requirements,
+            // but account for the distance between the ground anchor and skull.
+            return isTimeToAttack()
+                    && horse.distanceToSqr(target) <= 25.0D
+                    && horse.getSensing().hasLineOfSight(target);
         }
     }
 
