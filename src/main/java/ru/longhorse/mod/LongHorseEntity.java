@@ -52,6 +52,7 @@ public class LongHorseEntity extends PathfinderMob {
     private int threatMessageCooldown = 0;
     private int rageTicks = 0;
     private int lungeCooldown = 0;
+    private int airAttackCooldown = 60;
     private int ticksSinceDamage = 1000;
     private boolean grabbedTargetHadNoGravity;
     private float grabbedTargetOriginalYaw;
@@ -235,6 +236,28 @@ public class LongHorseEntity extends PathfinderMob {
             }
         }
         if (lungeCooldown > 0) lungeCooldown--;
+        if (airAttackCooldown > 0) airAttackCooldown--;
+
+        // Flying hunters periodically choose one of three dedicated aerial attacks.
+        // This is independent of the ground melee goal, which is disabled in flight.
+        if (isFlying() && isAggressive() && getTarget() instanceof LivingEntity airTarget
+                && airTarget.isAlive() && getAttackTicks() == 0 && airAttackCooldown <= 0
+                && distanceToSqr(airTarget) <= 256.0D) {
+            int aerialType = 15 + random.nextInt(3);
+            entityData.set(ATTACK_TYPE, aerialType);
+            entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_LENGTH);
+            boolean aerialGrab = aerialType == 15 || aerialType == 17;
+            entityData.set(GRABBED_TARGET_ID, aerialGrab ? airTarget.getId() : -1);
+            if (aerialGrab) {
+                grabbedTargetHadNoGravity = airTarget.isNoGravity();
+                grabbedTargetOriginalYaw = airTarget.getYRot();
+                grabbedTargetOriginalPitch = airTarget.getXRot();
+            }
+            airAttackCooldown = 150;
+            playSound(aerialType == 16 ? SoundEvents.WARDEN_SONIC_BOOM
+                    : SoundEvents.PHANTOM_BITE, aerialType == 16 ? 1.8F : 1.35F,
+                    aerialType == 16 ? 0.72F : 0.82F);
+        }
         if (getTarget() == null && getThreatTargetId() >= 0) {
             entityData.set(THREAT_TARGET_ID, -1);
             getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.38D);
@@ -281,6 +304,13 @@ public class LongHorseEntity extends PathfinderMob {
             boolean attackingInFlight = getAttackTicks() > 0
                     && combatTarget != null && combatTarget.isAlive();
             LivingEntity flightTarget = attackingInFlight ? combatTarget : owner;
+            if ((getAttackType() == 16 || getAttackType() == 17)
+                    && getAttackTicks() > 0) {
+                // Dive and spiral attacks have their own 3D steering in
+                // applySpecialAttackMotion; do not overwrite that trajectory.
+                setDeltaMovement(Vec3.ZERO);
+                return;
+            }
             if (isFollowing() && !isStaying() && flightTarget != null) {
                 Vec3 look = flightTarget.getLookAngle();
                 boolean hovering = flightTarget.getDeltaMovement().horizontalDistanceSqr() < 0.0025D;
@@ -628,6 +658,80 @@ public class LongHorseEntity extends PathfinderMob {
 
     private void applySpecialAttackMotion() {
         int type = getAttackType();
+        if (type == 15 || type == 16 || type == 17) {
+            int elapsed = ATTACK_ANIMATION_LENGTH - getAttackTicks();
+            LivingEntity target = getTarget();
+            if (type == 16) {
+                if (target != null && target.isAlive()) {
+                    Vec3 toward = target.position().subtract(position());
+                    if (elapsed < 12) {
+                        move(MoverType.SELF, new Vec3(0.0D, 0.34D, 0.0D));
+                    } else if (elapsed < 29) {
+                        Vec3 dive = toward.normalize().scale(0.95D + (elapsed - 12) * 0.055D);
+                        move(MoverType.SELF, dive);
+                        if (elapsed == 20) {
+                            target.hurt(damageSources().mobAttack(this), 5.0F);
+                            target.setDeltaMovement(toward.normalize().scale(0.55D)
+                                    .add(0.0D, -0.75D, 0.0D));
+                            target.hurtMarked = true;
+                        }
+                    } else if (elapsed < 36) {
+                        move(MoverType.SELF, new Vec3(0.0D, 0.24D, 0.0D));
+                    }
+                }
+                setDeltaMovement(Vec3.ZERO);
+                return;
+            }
+            Entity captured = level().getEntity(entityData.get(GRABBED_TARGET_ID));
+            if (!(captured instanceof LivingEntity victim) || !victim.isAlive()) {
+                entityData.set(GRABBED_TARGET_ID, -1);
+                return;
+            }
+            victim.setNoGravity(true);
+            victim.setDeltaMovement(Vec3.ZERO);
+            victim.fallDistance = 0.0F;
+            Vec3 forward = getLookAngle();
+            Vec3 right = new Vec3(-forward.z, 0.0D, forward.x);
+            if (type == 15) {
+                // Lift the captive in a tightening corkscrew beside the skull.
+                double progress = Mth.clamp(elapsed / 34.0D, 0.0D, 1.0D);
+                double angle = elapsed * 0.58D;
+                double radius = 0.95D - progress * 0.42D;
+                victim.setPos(getX() + forward.x * 1.15D + right.x * Math.cos(angle) * radius,
+                        getY() + 1.0D + progress * 3.8D,
+                        getZ() + forward.z * 1.15D + right.z * Math.cos(angle) * radius);
+                victim.setYRot(grabbedTargetOriginalYaw + (float)Math.sin(angle) * 22.0F);
+                victim.setXRot(grabbedTargetOriginalPitch + (float)Math.cos(angle * 0.7D) * 12.0F);
+            } else {
+                // Orbit the victim in a descending spiral, then release gently.
+                double progress = Mth.clamp(elapsed / 35.0D, 0.0D, 1.0D);
+                double angle = elapsed * 0.48D;
+                double radius = 2.3D - progress * 1.45D;
+                double height = 2.6D + Math.sin(angle * 0.5D) * 0.65D
+                        - progress * 1.0D;
+                victim.setPos(getX() + right.x * Math.cos(angle) * radius
+                                + forward.x * 0.8D,
+                        getY() + height,
+                        getZ() + right.z * Math.cos(angle) * radius
+                                + forward.z * 0.8D);
+                victim.setYRot(grabbedTargetOriginalYaw + (float)(angle * 24.0D));
+                victim.setXRot(grabbedTargetOriginalPitch + (float)Math.sin(angle) * 18.0F);
+            }
+            victim.setOnGround(false);
+            victim.hurtMarked = true;
+            if (elapsed >= 40) {
+                victim.setNoGravity(grabbedTargetHadNoGravity);
+                victim.setDeltaMovement(Vec3.ZERO);
+                victim.fallDistance = 0.0F;
+                victim.setYRot(grabbedTargetOriginalYaw);
+                victim.setYBodyRot(grabbedTargetOriginalYaw);
+                victim.setYHeadRot(grabbedTargetOriginalYaw);
+                victim.setXRot(grabbedTargetOriginalPitch);
+                victim.setOnGround(false);
+                entityData.set(GRABBED_TARGET_ID, -1);
+            }
+            return;
+        }
         if (type == 14) {
             int elapsed = ATTACK_ANIMATION_LENGTH - getAttackTicks();
             LivingEntity target = getTarget();
