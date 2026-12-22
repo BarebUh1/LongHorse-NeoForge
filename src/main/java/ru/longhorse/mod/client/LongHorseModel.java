@@ -35,6 +35,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private static final int CAPTURE_WRAP_LINKS = 36;
     private static final int CAPTURE_LEAD_LINKS = 128;
     private static final int MANE_SPACING = 5;
+    private static final int SKULL_MANE_LOCKS = 6;
     private static final int MANE_STATIONS = (SEGMENTS + MANE_SPACING - 2) / MANE_SPACING + 1;
     private static final int MANE_SIDES = 1;
     private static final int MANE_PRIMARY_LOCKS = 5;
@@ -67,7 +68,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private final ModelPart captureLeadRoot;
     private final ModelPart[] captureLeadLinks = new ModelPart[CAPTURE_LEAD_LINKS];
     private final ModelPart skullManeRoot;
-    private final ModelPart[] skullManeLocks = new ModelPart[6];
+    private final ModelPart[] skullManeLocks = new ModelPart[SKULL_MANE_LOCKS];
     private final ModelPart[] neck = new ModelPart[SEGMENTS];
     private final float[][] maneSwing = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
     private final float[][] maneVelocity = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
@@ -112,7 +113,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         leftNostril = head.getChild("left_nostril");
         rightNostril = head.getChild("right_nostril");
         skullManeRoot = head.getChild("skull_mane");
-        for (int i = 0; i < skullManeLocks.length; i++) {
+        for (int i = 0; i < SKULL_MANE_LOCKS; i++) {
             skullManeLocks[i] = skullManeRoot.getChild("skull_lock_" + i);
         }
         neckRoot = root.getChild("neck_root");
