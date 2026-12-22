@@ -48,6 +48,7 @@ public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> THREAT_TARGET_ID = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
     private static final int ATTACK_ANIMATION_LENGTH = 48;
     private int threatMessageCooldown = 0;
+    private int lungeCooldown = 0;
     private boolean grabbedTargetHadNoGravity;
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
@@ -137,6 +138,7 @@ public class LongHorseEntity extends PathfinderMob {
         entityData.set(FLIGHT_BLEND, nextBlend);
 
         if (threatMessageCooldown > 0) threatMessageCooldown--;
+        if (lungeCooldown > 0) lungeCooldown--;
         if (getTarget() == null && getThreatTargetId() >= 0) {
             entityData.set(THREAT_TARGET_ID, -1);
             getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.38D);
@@ -146,6 +148,21 @@ public class LongHorseEntity extends PathfinderMob {
             applySpecialAttackMotion();
             entityData.set(ATTACK_TICKS, getAttackTicks() - 1);
             if (getAttackTicks() == 0) entityData.set(GRABBED_TARGET_ID, -1);
+        }
+
+        // When the player being hunted opens a gap of 20 blocks, Long Horse
+        // launches a straight-line neck lunge to close the distance.
+        if (getTarget() instanceof Player hunted && isAggressive()
+                && !isFlying() && getAttackTicks() == 0 && lungeCooldown <= 0
+                && distanceToSqr(hunted) >= 400.0D) {
+            Vec3 direction = hunted.position().subtract(position()).normalize();
+            float yaw = (float)(Mth.atan2(-direction.x, direction.z) * (180.0D / Math.PI));
+            setYRot(yaw);
+            yRotO = yaw;
+            entityData.set(ATTACK_TYPE, 14);
+            entityData.set(ATTACK_TICKS, 28);
+            lungeCooldown = 100;
+            playSound(SoundEvents.WARDEN_SONIC_BOOM, 1.8F, 0.72F);
         }
         Player owner = level().getNearestPlayer(this, 64.0D);
         float rush = entityData.get(FLIGHT_RUSH);
@@ -437,6 +454,17 @@ public class LongHorseEntity extends PathfinderMob {
 
     private void applySpecialAttackMotion() {
         int type = getAttackType();
+        if (type == 14) {
+            int elapsed = ATTACK_ANIMATION_LENGTH - getAttackTicks();
+            LivingEntity target = getTarget();
+            if (elapsed < 9 && target != null && target.isAlive()) {
+                Vec3 direction = target.position().subtract(position()).normalize();
+                double speed = 1.75D + elapsed * 0.10D;
+                move(MoverType.SELF, direction.scale(speed));
+                setDeltaMovement(Vec3.ZERO);
+            }
+            return;
+        }
         if (type < 10 || type > 13) return;
         Entity target = level().getEntity(entityData.get(GRABBED_TARGET_ID));
         if (!(target instanceof LivingEntity living)) {
