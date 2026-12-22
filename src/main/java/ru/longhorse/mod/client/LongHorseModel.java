@@ -469,6 +469,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 10 -> -prep * 1.8F + hit * 1.4F - recover * 0.7F;
             case 11 -> prep * 2.2F - hit * 4.2F + recover * 1.0F;
             case 12 -> prep * 2.8F - hit * 5.2F + recover * 1.4F;
+            case 13 -> prep * 1.6F - hit * 2.2F + recover * 0.5F;
             default -> 0.0F;
         };
     }
@@ -487,6 +488,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 10 -> prep * 0.72F - hit * 0.42F + recover * 0.20F;
             case 11 -> -prep * 0.82F + hit * 1.42F - recover * 0.30F;
             case 12 -> prep * 0.92F - hit * 1.72F + recover * 0.24F;
+            case 13 -> -prep * 0.42F + hit * 0.58F - recover * 0.12F;
             default -> 0.0F;
         };
     }
@@ -503,6 +505,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 10 -> side * (prep * 0.16F + hit * 0.30F);
             case 11 -> side * (prep * 0.32F - hit * 0.48F);
             case 12 -> side * (prep * 0.62F - hit * 0.98F + recover * 0.26F);
+            case 13 -> side * (prep * 0.28F + hit * 0.48F - recover * 0.10F);
             default -> 0.0F;
         };
     }
@@ -518,6 +521,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 10 -> side * (prep * 0.18F - hit * 0.34F);
             case 11 -> side * (prep * 0.12F + hit * 0.62F);
             case 12 -> side * (prep * 0.28F + hit * 0.92F - recover * 0.18F);
+            case 13 -> side * (prep * 0.16F + hit * 0.38F - recover * 0.08F);
             default -> 0.0F;
         };
     }
@@ -542,6 +546,20 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             case 11 -> front * (-prep * 0.42F + hit * 1.22F) + middle * hit * 0.38F;
             case 12 -> front * (-prep * 0.72F + hit * 1.30F)
                     + traveling * (prep * 0.46F + hit * 0.62F) * (1.0F - progress * 0.55F);
+            case 13 -> {
+                // Keep the first 18% of the chain low and almost still.
+                // The remaining segments form successive tightening loops
+                // that travel upward around the captured player.
+                float anchored = 1.0F - smoothstep((progress - 0.13F) / 0.09F);
+                float upper = smoothstep((progress - 0.16F) / 0.12F);
+                float coilPhase = progress * 38.0F - hit * 8.5F;
+                float risingWave = (float)Math.sin(coilPhase);
+                float winding = (float)Math.cos(coilPhase);
+                float liftWave = smoothstep((hit - 0.04F) / 0.72F);
+                yield anchored * (float)Math.sin(progress * 10.0F) * 0.035F
+                        + upper * liftWave * (winding * 1.05F + risingWave * 0.62F)
+                        + upper * prep * 0.18F;
+            }
             default -> 0.0F;
         };
     }
