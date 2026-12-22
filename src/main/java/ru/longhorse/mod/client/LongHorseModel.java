@@ -653,6 +653,26 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                         * (1.0F - smoothstep((hit - 0.72F) / 0.22F));
                 yield -extension * 1.28F * (1.0F - progress * 0.04F);
             }
+            case 15 -> {
+                float lift = smoothstep((hit - 0.04F) / 0.55F);
+                float spiral = (float)Math.sin(progress * 34.0F - hit * 10.0F);
+                yield lift * spiral * (0.72F + progress * 0.46F)
+                        + prep * (float)Math.sin(progress * 18.0F) * 0.20F;
+            }
+            case 16 -> {
+                float rise = smoothstep((hit - 0.02F) / 0.20F)
+                        * (1.0F - smoothstep((hit - 0.32F) / 0.18F));
+                float dive = smoothstep((hit - 0.30F) / 0.16F)
+                        * (1.0F - smoothstep((hit - 0.78F) / 0.16F));
+                yield -rise * 0.42F + dive * (1.15F + progress * 0.18F);
+            }
+            case 17 -> {
+                float orbit = smoothstep((hit - 0.03F) / 0.18F)
+                        * (1.0F - smoothstep((hit - 0.82F) / 0.12F));
+                float phase = progress * 48.0F - hit * 12.0F;
+                yield orbit * ((float)Math.sin(phase) * 0.92F
+                        + (float)Math.cos(phase * 0.5F) * 0.34F);
+            }
             case 13 -> {
                 // Keep the first 18% of the chain low and almost still.
                 // The remaining segments form successive tightening loops
@@ -1048,13 +1068,31 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 targetX += (float)Math.cos(wrapPhase) * wrapAmount;
                 targetZ += (float)Math.sin(wrapPhase) * wrapAmount;
             }
-            if (attackType == 14) {
-                float extension = smoothstep((attack - 0.03F) / 0.20F)
-                        * (1.0F - smoothstep((attack - 0.70F) / 0.22F));
-                // All segments align into a nearly straight, spear-like neck.
+            if (attackType == 14 || attackType == 16) {
+                float extension = attackType == 16
+                        ? smoothstep((attack - 0.28F) / 0.18F)
+                            * (1.0F - smoothstep((attack - 0.78F) / 0.16F))
+                        : smoothstep((attack - 0.03F) / 0.20F)
+                            * (1.0F - smoothstep((attack - 0.70F) / 0.22F));
+                // Lunge and dive attacks align the vertebrae into a spear-like thrust.
                 targetX = lerp(targetX, -(float)Math.PI * 0.5F, extension);
                 targetY = lerp(targetY, 0.0F, extension);
                 targetZ = lerp(targetZ, 0.0F, extension);
+            }
+            if (attackType == 15 || attackType == 17) {
+                float active = smoothstep((attack - 0.04F) / 0.16F)
+                        * (1.0F - smoothstep((attack - 0.88F) / 0.10F));
+                float region = smoothstep(progress / 0.025F)
+                        * (1.0F - smoothstep((progress - 0.985F) / 0.025F));
+                float turns = attackType == 15 ? 5.0F : 7.0F;
+                float phase = progress * turns * (float)Math.PI * 2.0F
+                        - attack * (attackType == 15 ? 9.0F : 13.0F);
+                float radius = attackType == 15 ? 0.92F : 1.12F;
+                float tightening = 0.72F + smoothstep((attack - 0.22F) / 0.56F) * 0.48F;
+                float coil = active * region * radius * tightening;
+                targetX += (float)Math.cos(phase) * coil;
+                targetZ += (float)Math.sin(phase) * coil;
+                targetY += active * region * (float)Math.sin(phase * 0.5F) * 0.42F;
             }
             if (attackType == 13) {
                 float coilActive = smoothstep((attack - 0.025F) / 0.10F)
