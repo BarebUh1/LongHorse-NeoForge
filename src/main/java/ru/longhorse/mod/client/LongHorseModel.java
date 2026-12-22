@@ -1244,8 +1244,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                         * (0.24F + captiveVerticalScale * 0.10F);
             }
             if (attackType == 12) {
-                float wrapActive = smoothstep((attack - 0.03F) / 0.18F)
-                        * (1.0F - smoothstep((attack - 0.58F) / 0.18F));
+                float wrapActive = smoothstep((attack - 0.03F) / 0.16F)
+                        * (1.0F - smoothstep((attack - 0.86F) / 0.10F));
                 float wrapRegion = smoothstep((progress - 0.78F) / 0.07F)
                         * (1.0F - smoothstep((progress - 0.998F) / 0.002F));
                 float wrapPhase = ((progress - 0.78F) / 0.22F) * (float)Math.PI * 10.0F
@@ -1282,16 +1282,16 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 targetY += active * region * (float)Math.sin(phase * 0.5F) * 0.42F;
             }
             if (attackType == 13) {
-                float coilActive = smoothstep((attack - 0.025F) / 0.10F)
-                        * (1.0F - smoothstep((attack - 0.91F) / 0.08F));
+                float coilActive = smoothstep((attack - 0.05F) / 0.14F)
+                        * (1.0F - smoothstep((attack - 0.84F) / 0.08F));
                 // The chain closes around the captive from the lower bends upward.
                 // A distinct constriction pulse precedes the lift, matching the
                 // server-side squeeze and making the capture readable at a distance.
                 float coilRegion = smoothstep((progress - 0.73F) / 0.07F)
                         * (1.0F - smoothstep((progress - 0.997F) / 0.003F));
-                float constrict = smoothstep((attack - 0.13F) / 0.10F)
-                        * (1.0F - smoothstep((attack - 0.36F) / 0.13F));
-                float rising = smoothstep((attack - 0.30F) / 0.54F);
+                float constrict = smoothstep((attack - 0.18F) / 0.12F)
+                        * (1.0F - smoothstep((attack - 0.40F) / 0.12F));
+                float rising = smoothstep((attack - 0.38F) / 0.44F);
                 float coilPhase = progress * 54.0F - constrict * 3.2F - rising * 8.5F;
                 float coilAmount = coilActive * coilRegion
                         * (1.30F + constrict * 0.62F + rising * 0.38F);
@@ -1331,20 +1331,20 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             if (attackType == 18) {
                 // The lunge travels from the skull toward the far end of the chain.
                 // Each successive section straightens a moment after the previous one.
-                float reach = smoothstep((attack - 0.015F) / 0.045F)
-                        * (1.0F - smoothstep((attack - 0.235F) / 0.075F));
-                float reachFront = smoothstep((attack * 4.45F - progress + 0.23F) / 0.28F);
+                float reach = smoothstep((attack - 0.055F) / 0.10F)
+                        * (1.0F - smoothstep((attack - 0.17F) / 0.06F));
+                float reachFront = smoothstep((attack * 4.10F - progress + 0.23F) / 0.28F);
                 float distal = smoothstep((progress - 0.80F) / 0.07F)
                         * (1.0F - smoothstep((progress - 0.998F) / 0.002F));
-                float wrap = smoothstep((attack - 0.105F) / 0.13F)
-                        * (1.0F - smoothstep((attack - 0.705F) / 0.12F));
-                float lift = smoothstep((attack - 0.265F) / 0.43F)
-                        * (1.0F - smoothstep((attack - 0.705F) / 0.075F));
-                float tighten = smoothstep((attack - 0.625F) / 0.095F)
-                        * (1.0F - smoothstep((attack - 0.765F) / 0.06F));
-                float dive = smoothstep((attack - 0.745F) / 0.12F)
-                        * (1.0F - smoothstep((attack - 0.895F) / 0.06F));
-                float recoveryWave = smoothstep((attack - 0.875F) / 0.11F);
+                float wrap = smoothstep((attack - 0.15F) / 0.07F)
+                        * (1.0F - smoothstep((attack - 0.34F) / 0.07F));
+                float lift = smoothstep((attack - 0.31F) / 0.09F)
+                        * (1.0F - smoothstep((attack - 0.74F) / 0.07F));
+                float tighten = smoothstep((attack - 0.71F) / 0.04F)
+                        * (1.0F - smoothstep((attack - 0.82F) / 0.035F));
+                float dive = smoothstep((attack - 0.80F) / 0.045F)
+                        * (1.0F - smoothstep((attack - 0.91F) / 0.04F));
+                float recoveryWave = smoothstep((attack - 0.90F) / 0.08F);
                 float coilPhase = ((progress - 0.80F) / 0.20F)
                         * (float)Math.PI * (12.0F / captiveSizeClass) - attack * 34.0F;
                 float coilWave = (float)Math.sin(coilPhase);
