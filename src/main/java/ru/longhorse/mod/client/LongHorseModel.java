@@ -43,6 +43,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private final ModelPart rootPart;
     private final ModelPart headAxis;
     private final ModelPart head;
+    private final ModelPart rageGlow;
     private final ModelPart neckRoot;
     private final ModelPart skullManeRoot;
     private final ModelPart[] skullManeLocks = new ModelPart[4];
@@ -59,6 +60,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         rootPart = root;
         headAxis = root.getChild("head_axis");
         head = headAxis.getChild("head");
+        rageGlow = head.getChild("rage_glow");
         skullManeRoot = head.getChild("skull_mane");
         for (int i = 0; i < skullManeLocks.length; i++) {
             skullManeLocks[i] = skullManeRoot.getChild("skull_lock_" + i);
@@ -377,6 +379,44 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                                 0.24F, 0.09F, 0.36F),
                 PartPose.offsetAndRotation(1.10F, -0.12F, -57.0F, 0.0F, 0.0F, -0.22F));
 
+        // Separate emissive geometry follows the actual fracture paths. It is
+        // rendered only during rage in a full-bright eyes pass, so the bone
+        // texture remains unchanged while cracks and empty sockets glow.
+        PartDefinition rageGlow = head.addOrReplaceChild("rage_glow",
+                CubeListBuilder.create(), PartPose.ZERO);
+        rageGlow.addOrReplaceChild("glow_brow_left", CubeListBuilder.create()
+                        .texOffs(20, 48).addBox(-0.045F, -0.045F, -0.02F,
+                                0.09F, 0.09F, 2.45F),
+                PartPose.offsetAndRotation(-3.82F, -3.25F, -4.25F, 0.0F, 0.0F, -0.42F));
+        rageGlow.addOrReplaceChild("glow_brow_right", CubeListBuilder.create()
+                        .texOffs(20, 48).addBox(-0.045F, -0.045F, -0.02F,
+                                0.09F, 0.09F, 1.95F),
+                PartPose.offsetAndRotation(3.76F, -3.18F, -3.55F, 0.0F, 0.0F, 0.48F));
+        rageGlow.addOrReplaceChild("glow_cheek_left", CubeListBuilder.create()
+                        .texOffs(20, 48).addBox(-0.045F, -0.045F, -0.02F,
+                                0.09F, 0.09F, 2.75F),
+                PartPose.offsetAndRotation(-4.52F, 0.55F, -4.75F, 0.18F, 0.0F, 0.32F));
+        rageGlow.addOrReplaceChild("glow_cheek_right", CubeListBuilder.create()
+                        .texOffs(20, 48).addBox(-0.045F, -0.045F, -0.02F,
+                                0.09F, 0.09F, 2.20F),
+                PartPose.offsetAndRotation(4.40F, 0.72F, -4.10F, -0.14F, 0.0F, -0.38F));
+        rageGlow.addOrReplaceChild("glow_muzzle_left", CubeListBuilder.create()
+                        .texOffs(20, 48).addBox(-0.045F, -0.045F, -0.02F,
+                                0.09F, 0.09F, 2.30F),
+                PartPose.offsetAndRotation(-1.04F, -0.48F, -22.5F, 0.08F, 0.0F, -0.24F));
+        rageGlow.addOrReplaceChild("glow_muzzle_right", CubeListBuilder.create()
+                        .texOffs(20, 48).addBox(-0.045F, -0.045F, -0.02F,
+                                0.09F, 0.09F, 3.00F),
+                PartPose.offsetAndRotation(1.02F, -0.42F, -39.5F, -0.10F, 0.0F, 0.30F));
+        rageGlow.addOrReplaceChild("socket_glow_left", CubeListBuilder.create()
+                        .texOffs(20, 48).addBox(-0.035F, -1.05F, -1.10F,
+                                0.07F, 2.10F, 2.20F),
+                PartPose.offset(-4.76F, -1.0F, -2.55F));
+        rageGlow.addOrReplaceChild("socket_glow_right", CubeListBuilder.create()
+                        .texOffs(20, 48).addBox(-0.035F, -1.05F, -1.10F,
+                                0.07F, 2.10F, 2.20F),
+                PartPose.offset(4.76F, -1.0F, -2.55F));
+
         // Independent neck pivot: positioned behind the skull but parented to
         // the body root, so head rotation never carries the long neck with it.
         PartDefinition neckRoot = root.addOrReplaceChild(
@@ -627,6 +667,14 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         };
     }
 
+    public void renderRageGlow(com.mojang.blaze3d.vertex.PoseStack poseStack,
+                               com.mojang.blaze3d.vertex.VertexConsumer consumer,
+                               int packedOverlay, float intensity) {
+        if (intensity <= 0.025F) return;
+        rageGlow.render(poseStack, consumer, 15728880, packedOverlay,
+                1.0F, 0.035F, 0.008F, Math.min(1.0F, intensity));
+    }
+
     @Override
     public void setupAnim(LongHorseEntity entity, float limbSwing, float limbSwingAmount,
                           float ageInTicks, float netHeadYaw, float headPitch) {
@@ -636,6 +684,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float movement = entity.isFlying() ? 0.85F : (float)Math.min(1.0D,
                 entity.getDeltaMovement().horizontalDistance() * 2.0D);
         float chase = entity.getRageBlend();
+        rageGlow.visible = chase > 0.025F;
+        float repairBlend = entity.isBoneRepairing() ? 1.0F : 0.0F;
         float flight = entity.getFlightBlend();
         float rush = entity.getFlightRush();
         float attack = entity.getAttackProgress();
@@ -1010,6 +1060,16 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             neck[i].xRot = targetX - previousX;
             neck[i].yRot = targetY - previousY;
             neck[i].zRot = targetZ - previousZ;
+            // A travelling, damped alignment ripple makes the vertebrae appear
+            // to settle back into their sockets during gradual bone repair.
+            if (repairBlend > 0.0F) {
+                float repairWave = (float)Math.sin(ageInTicks * 0.20F - progress * 22.0F);
+                float repairEnvelope = 0.35F + 0.65F * (float)Math.sin(
+                        Math.min(1.0F, (ageInTicks % 80.0F) / 80.0F) * Math.PI);
+                neck[i].xRot += repairBlend * repairWave * repairEnvelope * 0.018F;
+                neck[i].zRot += repairBlend * repairWave * 0.012F;
+                neck[i].y += repairBlend * Math.abs(repairWave) * 0.045F;
+            }
             previousX = targetX;
             previousY = targetY;
             previousZ = targetZ;
