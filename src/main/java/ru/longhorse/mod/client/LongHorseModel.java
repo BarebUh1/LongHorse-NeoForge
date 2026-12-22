@@ -232,13 +232,13 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 .addBox(-2.65F, -1.72F, -18.5F, 5.3F, 3.05F, 8.5F,
                         new CubeDeformation(0.12F))
                 .texOffs(0, 60)
-                .addBox(-2.35F, -1.18F, -23.5F, 4.7F, 2.36F, 7.5F,
+                .addBox(-2.35F, -1.18F, -21.5F, 4.7F, 2.36F, 6.5F,
                         new CubeDeformation(0.08F))
                 .texOffs(36, 60)
-                .addBox(-2.25F, -1.02F, -29.0F, 4.5F, 2.04F, 7.5F,
+                .addBox(-2.25F, -1.02F, -25.0F, 4.5F, 2.04F, 6.0F,
                         new CubeDeformation(0.06F))
                 .texOffs(20, 36)
-                .addBox(-2.20F, -0.98F, -29.0F, 4.4F, 1.96F, 5.5F,
+                .addBox(-1.90F, -0.82F, -24.3F, 3.8F, 1.64F, 4.0F,
                         new CubeDeformation(0.04F))
                 .texOffs(40, 36)
                 .addBox(-5.05F, -0.30F, -5.2F, 2.0F, 3.45F, 7.7F,
@@ -300,25 +300,25 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         // softly stepped toward a blunt nose without a long narrow extension.
         head.addOrReplaceChild("nasal_crest", CubeListBuilder.create()
                 .texOffs(68, 52)
-                .addBox(-1.62F, -0.34F, -27.0F, 3.24F, 0.68F, 17.0F,
+                .addBox(-1.62F, -0.34F, -23.0F, 3.24F, 0.68F, 13.0F,
                         new CubeDeformation(0.10F)),
                 PartPose.offset(0.0F, -1.22F, 0.0F));
 
         head.addOrReplaceChild("left_maxilla", CubeListBuilder.create()
                 .texOffs(0, 60)
-                .addBox(-0.56F, -0.42F, -5.8F, 1.12F, 0.92F, 18.0F,
+                .addBox(-0.56F, -0.42F, -5.8F, 1.12F, 0.92F, 15.5F,
                         new CubeDeformation(0.10F)),
-                PartPose.offset(-1.78F, 0.0F, -20.0F));
+                PartPose.offset(-1.78F, 0.0F, -17.5F));
         head.addOrReplaceChild("right_maxilla", CubeListBuilder.create()
                 .texOffs(0, 60)
-                .addBox(-0.56F, -0.42F, -5.8F, 1.12F, 0.92F, 29.5F,
+                .addBox(-0.56F, -0.42F, -5.8F, 1.12F, 0.92F, 15.5F,
                         new CubeDeformation(0.10F)),
-                PartPose.offset(1.78F, 0.0F, -20.0F));
+                PartPose.offset(1.78F, 0.0F, -17.5F));
 
         // Short, broad nasal end with paired nostrils at the front.
         head.addOrReplaceChild("nasal_tip", CubeListBuilder.create()
                 .texOffs(96, 100)
-                .addBox(-2.15F, -0.88F, -28.0F, 4.30F, 1.76F, 5.2F,
+                .addBox(-2.15F, -0.88F, -25.0F, 4.30F, 1.76F, 4.8F,
                         new CubeDeformation(0.12F)),
                 PartPose.ZERO);
 
@@ -348,46 +348,46 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 PartPose.offset(0.0F, 0.10F, 4.20F));
         head.addOrReplaceChild("left_nasal_rail", CubeListBuilder.create()
                 .texOffs(36, 60)
-                .addBox(-0.35F, -0.48F, -0.35F, 0.70F, 0.96F, 18.0F,
+                .addBox(-0.35F, -0.48F, -0.35F, 0.70F, 0.96F, 14.0F,
                         new CubeDeformation(0.08F)),
                 PartPose.offset(-1.45F, -1.05F, -17.0F));
         head.addOrReplaceChild("right_nasal_rail", CubeListBuilder.create()
                 .texOffs(36, 60)
-                .addBox(-0.35F, -0.48F, -0.35F, 0.70F, 0.96F, 28.0F,
+                .addBox(-0.35F, -0.48F, -0.35F, 0.70F, 0.96F, 14.0F,
                         new CubeDeformation(0.08F)),
                 PartPose.offset(1.45F, -1.05F, -17.0F));
         head.addOrReplaceChild("left_premaxilla", CubeListBuilder.create()
                 .texOffs(88, 88)
                 .addBox(-0.42F, -0.38F, -0.4F, 0.84F, 0.82F, 7.0F,
                         new CubeDeformation(0.08F)),
-                PartPose.offset(-1.18F, 0.48F, -26.0F));
+                PartPose.offset(-1.18F, 0.48F, -22.0F));
         head.addOrReplaceChild("right_premaxilla", CubeListBuilder.create()
                 .texOffs(88, 88)
                 .addBox(-0.42F, -0.38F, -0.4F, 0.84F, 0.82F, 7.0F,
                         new CubeDeformation(0.08F)),
-                PartPose.offset(1.18F, 0.48F, -26.0F));
+                PartPose.offset(1.18F, 0.48F, -22.0F));
 
         // Two separate nasal openings.
         head.addOrReplaceChild("left_nostril", CubeListBuilder.create().texOffs(0, 48)
                 .addBox(-0.30F, -0.22F, -0.12F, 0.60F, 0.44F, 0.30F),
-                PartPose.offset(-1.20F, 0.02F, -27.5F));
+                PartPose.offset(-1.20F, 0.02F, -24.0F));
         head.addOrReplaceChild("right_nostril", CubeListBuilder.create().texOffs(0, 48)
                 .addBox(-0.30F, -0.22F, -0.12F, 0.60F, 0.44F, 0.30F),
-                PartPose.offset(1.20F, 0.02F, -27.5F));
+                PartPose.offset(1.20F, 0.02F, -24.0F));
 
         // Two uneven rows of worn ivory teeth. Individual proportions and angles
         // vary so the arcade looks organic rather than mechanically repeated.
         PartDefinition upperTeeth = head.addOrReplaceChild("upper_teeth",
-                CubeListBuilder.create(), PartPose.offset(0.0F, 0.88F, -9.6F));
+                CubeListBuilder.create(), PartPose.offset(0.0F, 0.88F, -8.5F));
         for (int row = 0; row < 2; row++) {
-            for (int tooth = 0; tooth < 16; tooth++) {
+            for (int tooth = 0; tooth < 18; tooth++) {
                 // Leave the first four positions near the skull root open;
                 // the arcade starts farther forward instead of crowding the joint.
                 if (tooth < 4) continue;
                 float sideOffset = row == 0 ? -1.02F : 0.38F;
                 float irregular = (float)Math.sin(tooth * 2.17F + row * 1.4F);
                 float x = sideOffset + irregular * 0.14F;
-                float z = -5.0F - tooth * 0.90F
+                float z = -5.0F - tooth * 0.70F
                         + (float)Math.sin(tooth * 1.73F + row) * 0.20F;
                 boolean fang = tooth == 5 || tooth == 18;
                 boolean broken = tooth == 8 || tooth == 13 || (row == 1 && tooth == 16);
