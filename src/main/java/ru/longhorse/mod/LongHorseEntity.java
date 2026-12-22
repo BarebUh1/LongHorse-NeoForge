@@ -17,6 +17,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.FlyingMob;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.neoforged.neoforge.entity.PartEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -81,10 +82,17 @@ public class LongHorseEntity extends PathfinderMob {
     private double tailWhipCenterY;
     private double tailWhipCenterZ;
     private final Set<Integer> tailWhipHitIds = new HashSet<>();
+    private static final int NECK_MODEL_SEGMENTS = 840;
+    private static final int NECK_SEGMENTS_PER_HITBOX = 10;
+    private static final int NECK_HITBOX_COUNT = NECK_MODEL_SEGMENTS / NECK_SEGMENTS_PER_HITBOX;
+    private final LongHorseNeckPart[] neckHitboxParts = new LongHorseNeckPart[NECK_HITBOX_COUNT];
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
         setNoGravity(false);
+        for (int i = 0; i < neckHitboxParts.length; i++) {
+            neckHitboxParts[i] = new LongHorseNeckPart(this, 2.0F, 2.0F);
+        }
     }
 
     public float getRageBlend() {
@@ -204,6 +212,7 @@ public class LongHorseEntity extends PathfinderMob {
         // the explicitly controlled 3D flight mode.
         setNoGravity(isFlying());
         super.tick();
+        updateNeckHitboxParts();
         if (level().isClientSide) {
             // Rage makes the fracture lines appear to glow from within. Red-hot
             // sparks rise around the skull and upper neck while the rage blend fades.
@@ -1379,6 +1388,320 @@ public class LongHorseEntity extends PathfinderMob {
             living.hurtMarked = true;
             living.setOnGround(false);
         }
+    }
+
+
+    /**
+     * Long Horse is a multipart entity: every invisible part represents a
+     * short section of the articulated neck. The parts are cached and moved
+     * on both logical sides so crosshair picking and server damage use the
+     * same full-length collision path.
+     */
+    @Override
+    public boolean isMultipartEntity() {
+        return true;
+    }
+
+    @Override
+    public PartEntity<?>[] getParts() {
+        return neckHitboxParts;
+    }
+
+    private void updateNeckHitboxParts() {
+        if (isRemoved()) return;
+
+        final int seed = getAnimationSeed();
+        final float age = tickCount;
+        final float time = age * 0.018F;
+        final float movement = isFlying() ? 0.85F
+                : (float)Math.min(1.0D, getDeltaMovement().horizontalDistance() * 2.0D);
+        final float chase = getRageBlend();
+        final float flight = getFlightBlend();
+        final float rush = getFlightRush();
+        final float flightTransition = (float)Math.sin(flight * Math.PI);
+        final float personality = neckHitboxRandom01(seed, 7, 17);
+        final float breathRate = 0.075F + movement * 0.035F;
+        final float breath = (float)Math.sin(age * breathRate);
+        final float breathPulse = (float)Math.pow(Math.max(0.0F, breath), 2.0F);
+        final float exhaleCycle = 620.0F + neckHitboxRandom01(seed, 81, 19) * 280.0F;
+        final float exhaleOffset = neckHitboxRandom01(seed, 82, 23) * exhaleCycle;
+        final float exhaleTime = (age + exhaleOffset) % exhaleCycle;
+        final float deepExhale = exhaleTime < 76.0F
+                ? (float)Math.sin(Math.PI * exhaleTime / 76.0F) : 0.0F;
+
+        final int attackType = getAttackType();
+        final float attack = getAttackProgress();
+        float anticipation = neckHitboxSmoothstep(attack / 0.34F);
+        float impact = neckHitboxSmoothstep((attack - 0.25F) / 0.18F)
+                * (1.0F - neckHitboxSmoothstep((attack - 0.57F) / 0.18F));
+        float recovery = neckHitboxSmoothstep((attack - 0.55F) / 0.45F);
+        if (attackType == 18) {
+            anticipation = neckHitboxSmoothstep(attack / 0.22F);
+            impact = neckHitboxSmoothstep((attack - 0.735F) / 0.115F)
+                    * (1.0F - neckHitboxSmoothstep((attack - 0.91F) / 0.055F));
+            recovery = neckHitboxSmoothstep((attack - 0.885F) / 0.105F);
+        }
+
+        final float rootX = (float)Math.sin(time * 0.26F + personality * 4.0F) * 0.035F
+                + deepExhale * 0.055F - neckHitboxSmoothstep(flight) * 1.42F
+                - flightTransition * 0.045F - rush * 0.025F;
+        final float rootY = (float)Math.sin(time * 0.21F + personality * 2.0F) * 0.028F
+                + attack * 0.018F;
+        final float rootZ = (float)Math.sin(time * 0.19F + personality * 3.0F) * 0.025F
+                + breath * 0.008F + rush * 0.055F;
+
+        // Model coordinates are rotated by 180 degrees minus the body yaw.
+        // The neck root is 7 model units behind the skull and 3 units above
+        // the model origin; the first segment then advances upward.
+        final double renderYaw = Math.toRadians(180.0D - getYRot());
+        final double yawCos = Math.cos(renderYaw);
+        final double yawSin = Math.sin(renderYaw);
+        Vec3 cursor = new Vec3(
+                getX() + yawSin * (7.0D / 16.0D),
+                getY() + 1.6875D,
+                getZ() + yawCos * (7.0D / 16.0D));
+        Vec3 partStart = cursor;
+
+        final double segmentLength = 12.5D / 16.0D;
+        final double hitRadius = 0.92D;
+        int partIndex = 0;
+
+        for (int segment = 0; segment < NECK_MODEL_SEGMENTS; segment++) {
+            float progress = segment / (float)(NECK_MODEL_SEGMENTS - 1);
+            float waveMask = neckHitboxSmoothstep(progress / 0.035F);
+            float controlledWave = (float)Math.sin(time * 0.30F - progress * 3.0F);
+            float secondaryWave = (float)Math.sin(time * 0.17F - progress * 5.1F);
+            float walkWave = movement
+                    * (float)Math.sin(age * 0.50F - progress * 7.6F) * 0.060F;
+            float flightWave = flight * (0.055F
+                    + 0.035F * (float)Math.sin(time * 1.2F - progress * 3.8F))
+                    + flightTransition * (float)Math.sin(time * 1.4F - progress * 5.0F) * 0.045F
+                    + rush * 0.055F;
+            float chaseWave = chase * (float)Math.sin(time * 1.4F - progress * 6.0F)
+                    * (1.0F - progress * 0.72F) * 0.028F;
+            float breathingMask = 1.0F
+                    - neckHitboxSmoothstep((progress - 0.02F) / 0.42F);
+            float breathing = breath * breathingMask * 0.025F
+                    + breathPulse * breathingMask * 0.010F
+                    + deepExhale * breathingMask * 0.020F;
+            float attackWave = neckHitboxAttackWave(attackType, progress,
+                    anticipation, impact, recovery);
+
+            float targetZ = neckHitboxRandomAngle(progress, seed, 2)
+                    + waveMask * (controlledWave * 0.032F + secondaryWave * 0.016F
+                    + breathing + walkWave * 0.34F + flightWave * 0.28F
+                    + attackWave + chaseWave);
+            float targetX = neckHitboxRandomAngle(progress, seed, 0)
+                    + waveMask * (secondaryWave * 0.018F + walkWave * 0.22F
+                    - flight * 0.040F - rush * 0.045F
+                    + flightTransition * controlledWave * 0.024F);
+            float targetY = neckHitboxRandomAngle(progress, seed, 1)
+                    + waveMask * (controlledWave * 0.016F + chase * secondaryWave * 0.014F);
+
+            float flightPose = neckHitboxSmoothstep(flight);
+            float firstBendMask = 1.0F
+                    - neckHitboxSmoothstep(progress / 0.12F);
+            float flightStraighten = flightPose * (0.80F + 0.18F * firstBendMask);
+            targetX = neckHitboxLerp(targetX, 0.0F, flightStraighten);
+            targetY = neckHitboxLerp(targetY, 0.0F, flightStraighten);
+            targetZ = neckHitboxLerp(targetZ, 0.0F, flightStraighten);
+            targetX -= (1.0F - flightPose) * 1.42F * firstBendMask;
+
+            float flightArc = flight * (0.022F + rush * 0.018F) * waveMask;
+            targetY += (float)Math.sin(time * 1.15F - progress * 4.2F) * flightArc;
+            targetZ += (float)Math.cos(time * 1.35F - progress * 5.0F)
+                    * flightArc * 1.25F;
+
+            float rageTime = age * (0.12F + movement * 0.025F);
+            float upperAim = neckHitboxSmoothstep((progress - 0.30F) / 0.48F) * chase;
+            float lowerFreedom = chase
+                    * (1.0F - neckHitboxSmoothstep((progress - 0.12F) / 0.42F));
+            float aimYaw = Mth.wrapDegrees(getYHeadRot() - getYRot()) * Mth.DEG_TO_RAD * 0.42F;
+            float aimPitch = getXRot() * Mth.DEG_TO_RAD * 0.24F;
+            float whipPhase = age * 0.00432F - progress * 18.0F;
+            float whipSnap = chase * (float)Math.sin(whipPhase)
+                    * (0.025F + progress * 0.035F);
+            float spiralPhase = progress * 14.0F - rageTime * 0.75F;
+            float spiralRadius = chase
+                    * (0.018F + 0.038F * neckHitboxSmoothstep(progress / 0.18F));
+            targetX += upperAim * aimPitch
+                    + lowerFreedom * (float)Math.sin(rageTime - progress * 5.0F) * 0.035F
+                    + whipSnap;
+            targetY += upperAim * aimYaw * 0.42F
+                    + lowerFreedom * (float)Math.sin(rageTime * 0.82F + progress * 5.0F) * 0.035F
+                    + spiralRadius * (float)Math.sin(spiralPhase + 0.8F);
+            targetZ += (float)Math.cos(spiralPhase) * spiralRadius
+                    + (float)Math.sin(spiralPhase) * spiralRadius * 0.45F
+                    + whipSnap * 0.35F
+                    + lowerFreedom * (float)Math.cos(rageTime - progress * 5.5F) * 0.028F;
+
+            float totalX = targetX + rootX;
+            float totalZ = targetZ + rootZ;
+            float totalYaw = renderYaw + targetY + rootY;
+
+            // Transform the model's upward local axis into world space.
+            double localX = Math.sin(totalZ) * Math.cos(totalX);
+            double localY = Math.cos(totalX) * Math.cos(totalZ);
+            double localZ = -Math.sin(totalX);
+            double directionX = Math.cos(totalYaw) * localX + Math.sin(totalYaw) * localZ;
+            double directionZ = -Math.sin(totalYaw) * localX + Math.cos(totalYaw) * localZ;
+            cursor = cursor.add(directionX * segmentLength,
+                    localY * segmentLength, directionZ * segmentLength);
+
+            if ((segment + 1) % NECK_SEGMENTS_PER_HITBOX == 0) {
+                updateNeckHitboxPart(partIndex++, partStart, cursor, hitRadius);
+                partStart = cursor;
+            }
+        }
+    }
+
+    private void updateNeckHitboxPart(int index, Vec3 start, Vec3 end, double radius) {
+        if (index < 0 || index >= neckHitboxParts.length) return;
+        LongHorseNeckPart part = neckHitboxParts[index];
+        double centerX = (start.x + end.x) * 0.5D;
+        double centerY = (start.y + end.y) * 0.5D;
+        double centerZ = (start.z + end.z) * 0.5D;
+        part.setPos(centerX, centerY - 1.0D, centerZ);
+        part.setBoundingBox(new AABB(
+                Math.min(start.x, end.x) - radius,
+                Math.min(start.y, end.y) - radius,
+                Math.min(start.z, end.z) - radius,
+                Math.max(start.x, end.x) + radius,
+                Math.max(start.y, end.y) + radius,
+                Math.max(start.z, end.z) + radius));
+    }
+
+    private static float neckHitboxSmoothstep(float value) {
+        float t = Mth.clamp(value, 0.0F, 1.0F);
+        return t * t * (3.0F - 2.0F * t);
+    }
+
+    private static float neckHitboxLerp(float start, float end, float amount) {
+        return start + (end - start) * amount;
+    }
+
+    private static int neckHitboxHash(int seed, int x, int y) {
+        int value = seed ^ (x * 0x9E3779B9) ^ (y * 0x85EBCA6B);
+        value ^= value >>> 16;
+        value *= 0x7FEB352D;
+        value ^= value >>> 15;
+        value *= 0x846CA68B;
+        value ^= value >>> 16;
+        return value;
+    }
+
+    private static float neckHitboxRandom01(int seed, int x, int y) {
+        return (neckHitboxHash(seed, x, y) >>> 8) * (1.0F / 16777215.0F);
+    }
+
+    private static float neckHitboxLattice(int seed, int x, int y) {
+        return neckHitboxRandom01(seed, x, y) * 2.0F - 1.0F;
+    }
+
+    private static float neckHitboxNoise(float x, float y, int seed) {
+        int x0 = (int)Math.floor(x);
+        int y0 = (int)Math.floor(y);
+        float fx = neckHitboxSmoothstep(x - x0);
+        float fy = neckHitboxSmoothstep(y - y0);
+        float a = neckHitboxLerp(neckHitboxLattice(seed, x0, y0),
+                neckHitboxLattice(seed, x0 + 1, y0), fx);
+        float b = neckHitboxLerp(neckHitboxLattice(seed, x0, y0 + 1),
+                neckHitboxLattice(seed, x0 + 1, y0 + 1), fx);
+        return neckHitboxLerp(a, b, fy);
+    }
+
+    private static float neckHitboxRandomAngle(float progress, int seed, int axis) {
+        float envelope = neckHitboxSmoothstep(progress / 0.035F)
+                * (1.0F - neckHitboxSmoothstep((progress - 0.955F) / 0.045F));
+        float offset = axis * 7.31F;
+        float broad = neckHitboxNoise(progress * 4.2F + offset,
+                3.7F + axis * 5.1F, seed ^ (0x4F1BBCDC + axis * 0x13579B));
+        float medium = neckHitboxNoise(progress * 10.8F + offset * 0.63F,
+                12.9F + axis * 3.3F, seed ^ (0x6A09E667 + axis * 0x2468AD));
+        float wavePhase = neckHitboxRandom01(seed ^ 0x51A7D39B, axis, 17)
+                * (float)(Math.PI * 2.0D);
+        float waveFrequency = 1.35F
+                + neckHitboxRandom01(seed ^ 0x2F6E2B1D, axis, 29) * 2.10F;
+        float wave = (float)Math.sin(progress * (float)Math.PI * waveFrequency + wavePhase);
+        float amplitude = switch (axis) {
+            case 0 -> 0.205F;
+            case 1 -> 0.145F;
+            default -> 0.245F;
+        };
+        return envelope * (broad * amplitude + medium * amplitude * 0.34F
+                + wave * amplitude * 0.20F);
+    }
+
+    private static float neckHitboxAttackWave(int type, float progress,
+                                               float prep, float hit, float recover) {
+        float front = neckHitboxSmoothstep((progress - 0.02F) / 0.22F);
+        float middle = (float)Math.sin(progress * Math.PI);
+        float traveling = (float)Math.sin(progress * 13.0F - hit * 5.0F);
+        float side = (type % 2 == 0) ? 1.0F : -1.0F;
+        return switch (type) {
+            case 1 -> front * (-prep * 0.22F + hit * 0.78F) * (1.0F - progress * 0.65F);
+            case 2 -> middle * (prep * 0.30F - hit * 0.72F) * side;
+            case 3 -> traveling * hit * 0.34F;
+            case 4 -> front * (prep * 0.18F - hit * 0.92F);
+            case 5 -> (float)Math.sin(progress * Math.PI * 2.0F) * (prep * 0.22F + hit * 0.44F);
+            case 6 -> middle * (prep * 0.48F - hit * 0.66F);
+            case 7 -> traveling * (prep * 0.25F + hit * 0.30F) * side;
+            case 8 -> front * (-prep * 0.36F + hit * 1.05F) + middle * hit * 0.24F;
+            case 9 -> (float)Math.sin(progress * Math.PI * 3.0F) * (prep * 0.30F + hit * 0.72F);
+            case 10 -> front * (prep * 0.54F - hit * 0.88F) * (1.0F - progress * 0.45F);
+            case 11 -> front * (-prep * 0.42F + hit * 1.22F) + middle * hit * 0.38F;
+            case 12 -> front * (-prep * 0.72F + hit * 1.30F)
+                    + traveling * (prep * 0.46F + hit * 0.62F) * (1.0F - progress * 0.55F);
+            case 13 -> {
+                float anchored = 1.0F - neckHitboxSmoothstep((progress - 0.13F) / 0.09F);
+                float upper = neckHitboxSmoothstep((progress - 0.16F) / 0.12F);
+                float coilPhase = progress * 38.0F - hit * 8.5F;
+                float risingWave = (float)Math.sin(coilPhase);
+                float winding = (float)Math.cos(coilPhase);
+                float liftWave = neckHitboxSmoothstep((hit - 0.04F) / 0.72F);
+                yield anchored * (float)Math.sin(progress * 10.0F) * 0.035F
+                        + upper * liftWave * (winding * 1.05F + risingWave * 0.62F)
+                        + upper * prep * 0.18F;
+            }
+            case 14 -> {
+                float extension = neckHitboxSmoothstep((hit - 0.02F) / 0.22F)
+                        * (1.0F - neckHitboxSmoothstep((hit - 0.72F) / 0.22F));
+                yield -extension * 1.28F * (1.0F - progress * 0.04F);
+            }
+            case 15 -> {
+                float lift = neckHitboxSmoothstep((hit - 0.04F) / 0.55F);
+                float spiral = (float)Math.sin(progress * 34.0F - hit * 10.0F);
+                yield lift * spiral * (0.72F + progress * 0.46F)
+                        + prep * (float)Math.sin(progress * 18.0F) * 0.20F;
+            }
+            case 16 -> {
+                float rise = neckHitboxSmoothstep((hit - 0.02F) / 0.20F)
+                        * (1.0F - neckHitboxSmoothstep((hit - 0.32F) / 0.18F));
+                float dive = neckHitboxSmoothstep((hit - 0.30F) / 0.16F)
+                        * (1.0F - neckHitboxSmoothstep((hit - 0.78F) / 0.16F));
+                yield -rise * 0.42F + dive * (1.15F + progress * 0.18F);
+            }
+            case 17 -> {
+                float orbit = neckHitboxSmoothstep((hit - 0.03F) / 0.18F)
+                        * (1.0F - neckHitboxSmoothstep((hit - 0.82F) / 0.12F));
+                float phase = progress * 48.0F - hit * 12.0F;
+                yield orbit * ((float)Math.sin(phase) * 0.92F
+                        + (float)Math.cos(phase * 0.5F) * 0.34F);
+            }
+            case 18 -> {
+                float distal = neckHitboxSmoothstep((progress - 0.54F) / 0.12F)
+                        * (1.0F - neckHitboxSmoothstep((progress - 0.997F) / 0.010F));
+                float coilPhase = progress * 58.0F - hit * 11.5F;
+                float stackedCoils = (float)Math.sin(coilPhase) * 0.78F
+                        + (float)Math.sin(coilPhase * 0.5F + 0.8F) * 0.34F;
+                float recoil = (1.0F - neckHitboxSmoothstep((hit - 0.10F) / 0.16F))
+                        * (float)Math.sin(progress * 9.0F) * prep * 0.38F;
+                float cinch = neckHitboxSmoothstep((hit - 0.16F) / 0.24F);
+                yield distal * (recoil + cinch * (stackedCoils
+                        + prep * 0.22F - recover * 0.92F));
+            }
+            default -> 0.0F;
+        };
     }
 
     @Override
