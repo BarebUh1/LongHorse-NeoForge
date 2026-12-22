@@ -317,7 +317,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         PartDefinition skullMane = head.addOrReplaceChild("skull_mane",
                 CubeListBuilder.create(), PartPose.ZERO);
         float[] forelockOffsets = {-2.02F, -1.28F, -0.48F, 0.34F, 1.18F, 1.92F};
-        for (int i = 0; i < skullManeLocks.length; i++) {
+        for (int i = 0; i < SKULL_MANE_LOCKS; i++) {
             float x = forelockOffsets[i];
             float length = 7.4F + (i % 3) * 1.35F + ((i == 0 || i == 5) ? 1.1F : 0.0F);
             float sweep = (i - 2.5F) * 0.055F;
