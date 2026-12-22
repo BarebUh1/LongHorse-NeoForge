@@ -27,6 +27,11 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private static final int MANE_SIDES = 1;
     private static final int MANE_LOCKS = 3;
     private final ModelPart[][] maneLocks = new ModelPart[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
+    private final ModelPart[][] maneTips = new ModelPart[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
+    private final float[][] maneTipSwing = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
+    private final float[][] maneTipVelocity = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
+    private final float[][] maneTipSideSwing = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
+    private final float[][] maneTipSideVelocity = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
     // The full 840-joint chain follows a long climbing path with rounded right-angle turns.
     private static final float[] TAPER = {
             1.00F, 0.96F, 0.89F, 0.80F, 0.69F, 0.57F,
@@ -68,6 +73,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 int group = station * MANE_SIDES + side;
                 for (int lock = 0; lock < MANE_LOCKS; lock++) {
                     maneLocks[group][lock] = maneRootPart.getChild("lock_" + lock);
+                    maneTips[group][lock] = maneLocks[group][lock].getChild("tip");
                 }
             }
         }
@@ -341,6 +347,36 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             PartDefinition segment = parent.addOrReplaceChild(
                     String.format("neck_%03d", i), section, pivot);
 
+            // Raised ivory vertebral collars sit where neighbouring neck
+            // segments overlap. Four plates wrap the section like a real
+            // bony articulation; a dorsal spine ridge gives each joint depth.
+            if (i > 0 && i % 20 == 0) {
+                float collarWidth = width + 0.48F;
+                float collarDepth = depth + 0.48F;
+                PartDefinition joint = segment.addOrReplaceChild("vertebra_joint",
+                        CubeListBuilder.create(), PartPose.offset(0.0F, -6.25F, 0.0F));
+                joint.addOrReplaceChild("dorsal_ring", CubeListBuilder.create().texOffs(100, 36)
+                                .addBox(-collarWidth / 2.0F, -0.72F, -depth / 2.0F - 0.34F,
+                                        collarWidth, 1.44F, 0.58F, new CubeDeformation(0.10F)),
+                        PartPose.ZERO);
+                joint.addOrReplaceChild("ventral_ring", CubeListBuilder.create().texOffs(100, 36)
+                                .addBox(-collarWidth / 2.0F, -0.72F, depth / 2.0F - 0.22F,
+                                        collarWidth, 1.44F, 0.58F, new CubeDeformation(0.10F)),
+                        PartPose.ZERO);
+                joint.addOrReplaceChild("left_ring", CubeListBuilder.create().texOffs(100, 36)
+                                .addBox(-width / 2.0F - 0.30F, -0.72F, -collarDepth / 2.0F,
+                                        0.58F, 1.44F, collarDepth, new CubeDeformation(0.10F)),
+                        PartPose.ZERO);
+                joint.addOrReplaceChild("right_ring", CubeListBuilder.create().texOffs(100, 36)
+                                .addBox(width / 2.0F - 0.28F, -0.72F, -collarDepth / 2.0F,
+                                        0.58F, 1.44F, collarDepth, new CubeDeformation(0.10F)),
+                        PartPose.ZERO);
+                joint.addOrReplaceChild("spinous_process", CubeListBuilder.create().texOffs(100, 36)
+                                .addBox(-0.62F, -1.05F, -depth / 2.0F - 0.82F,
+                                        1.24F, 2.10F, 0.78F, new CubeDeformation(0.08F)),
+                        PartPose.ZERO);
+            }
+
             // Black locks grow from one continuous dorsal face of each neck
             // segment, following the ridge from the skull to the far end.
             if (i % MANE_SPACING == 0) {
@@ -355,12 +391,18 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                         float spread = (lock - 1) * 0.82F;
                         float length = 56.0F + lock * 2.0F + ((station + lock) % 3) * 1.5F;
                         float thickness = lock == 1 ? 0.92F : 0.66F;
-                        maneRoot.addOrReplaceChild("lock_" + lock,
+                        PartDefinition lockRoot = maneRoot.addOrReplaceChild("lock_" + lock,
                                 CubeListBuilder.create().texOffs(108, 54)
                                         .addBox(-thickness / 2.0F, 0.0F, -0.22F,
-                                                thickness, length, 0.44F,
+                                                thickness, 34.0F, 0.44F,
                                                 new CubeDeformation(0.06F)),
                                 PartPose.offset(spread, 0.0F, sideSign * (lock * 0.12F)));
+                        lockRoot.addOrReplaceChild("tip",
+                                CubeListBuilder.create().texOffs(108, 54)
+                                        .addBox(-thickness * 0.40F, 0.0F, -0.18F,
+                                                thickness * 0.80F, length - 31.0F, 0.36F,
+                                                new CubeDeformation(0.035F)),
+                                PartPose.offset(0.0F, 31.0F, 0.0F));
                     }
                 }
             }
@@ -465,6 +507,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 ? (float)Math.sin((32 - entity.getPetTicks()) / 32.0F * Math.PI) : 0.0F;
         float movement = entity.isFlying() ? 0.85F : (float)Math.min(1.0D,
                 entity.getDeltaMovement().horizontalDistance() * 2.0D);
+        float chase = entity.getThreatTargetId() >= 0 ? 1.0F : 0.0F;
         float flight = entity.getFlightBlend();
         float rush = entity.getFlightRush();
         float attack = entity.getAttackProgress();
@@ -508,20 +551,24 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 + breathPulse * 0.20F - deepExhale * 0.42F
                 - flightTransition * 0.75F - rush * 0.30F
                 + attack * attackHeadOffset(attackType, anticipation, impact, recovery);
-        headAxis.x = (float)Math.sin(time * 0.17F + personality * 2.0F) * 0.30F;
-        headAxis.z = (float)Math.cos(time * 0.14F + personality * 3.0F) * 0.28F;
+        headAxis.x = (float)Math.sin(time * 0.17F + personality * 2.0F) * 0.30F
+                + chase * (float)Math.sin(time * 1.35F + personality) * 0.34F;
+        headAxis.z = (float)Math.cos(time * 0.14F + personality * 3.0F) * 0.28F
+                - chase * (1.35F + (float)Math.sin(time * 1.75F + personality) * 0.48F);
         headAxis.xRot = 0.0F;
         head.x = 0.0F;
         head.y = 0.0F;
         head.z = 0.0F;
         head.yRot = netHeadYaw * ((float)Math.PI / 180.0F) * 0.82F
                 + (float)Math.sin(time * 0.37F + personality * 5.0F) * 0.11F
-                + smoothNoise(time * 0.10F, 2.0F, seed) * 0.08F;
+                + smoothNoise(time * 0.10F, 2.0F, seed) * 0.08F
+                + chase * (float)Math.sin(time * 1.85F + personality * 2.0F) * 0.17F;
         // The parent pivot already aligns the skull with the neck. These
         // child rotations remain local, so the skull can still turn freely.
         head.xRot = headPitch * ((float)Math.PI / 180.0F) * 0.62F
                 + (float)Math.sin(time * 0.29F + personality * 8.0F) * 0.07F
-                - pet * 0.12F + deepExhale * 0.16F - flight * 0.24F - rush * 0.32F;
+                - pet * 0.12F + deepExhale * 0.16F - flight * 0.24F - rush * 0.32F
+                + chase * (float)Math.sin(time * 2.15F) * 0.035F;
         head.yRot += deepExhale * 0.075F
                 + attack * attackYaw(attackType, anticipation, impact, recovery);
         head.zRot = (float)Math.sin(time * 0.23F + personality * 3.0F) * 0.045F
@@ -646,6 +693,35 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     strand.zRot = maneSideSwing[group][lock];
                     strand.yRot = (float)Math.sin(ageInTicks * 0.09F
                             - station * 0.16F + phase) * 0.035F;
+
+                    // The last section of every lock has its own spring,
+                    // damping, inertia and wind response instead of bending
+                    // as a rigid extension of the root strand.
+                    float tipTarget = 0.045F + wave * 0.11F * tipLag
+                            + flight * (0.18F + lock * 0.08F)
+                            + rush * (0.30F + lock * 0.12F)
+                            + stationWind * windWave * tipLag * 1.25F
+                            + strongGust * (0.38F + lock * 0.18F);
+                    float tipSideTarget = targetSide * (0.72F + lock * 0.10F)
+                            + strongGustDirection * strongGust * 0.30F;
+                    if (maneDt > 0.0F) {
+                        float tipSpring = 0.27F / (tipLag * 0.82F);
+                        maneTipVelocity[group][lock] +=
+                                (tipTarget - maneTipSwing[group][lock]) * tipSpring * maneDt;
+                        maneTipSideVelocity[group][lock] +=
+                                (tipSideTarget - maneTipSideSwing[group][lock])
+                                        * tipSpring * 0.78F * maneDt;
+                        float tipDamping = (0.22F + lock * 0.025F) * maneDt;
+                        maneTipVelocity[group][lock] *= Math.max(0.0F, 1.0F - tipDamping);
+                        maneTipSideVelocity[group][lock] *= Math.max(0.0F, 1.0F - tipDamping);
+                        maneTipSwing[group][lock] += maneTipVelocity[group][lock] * maneDt;
+                        maneTipSideSwing[group][lock] += maneTipSideVelocity[group][lock] * maneDt;
+                    }
+                    ModelPart tip = maneTips[group][lock];
+                    tip.xRot = maneTipSwing[group][lock];
+                    tip.zRot = maneTipSideSwing[group][lock];
+                    tip.yRot = (float)Math.sin(ageInTicks * 0.12F
+                            - station * 0.23F + phase * 1.4F) * 0.055F;
                 }
             }
         }
@@ -675,6 +751,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     + rush * (0.12F + 0.08F * (float)Math.sin(time * 3.2F - progress * 8.0F));
             float attackWave = attack * attackNeckWave(attackType, progress,
                     anticipation, impact, recovery);
+            float chaseWave = chase * (float)Math.sin(time * 2.4F - progress * 8.5F)
+                    * (1.0F - progress * 0.72F) * 0.095F;
             // A soft travelling expansion runs from the skull down the upper neck.
             // It is stronger near the head and fades naturally along the long spine.
             float breathingMask = (1.0F - smoothstep((progress - 0.02F) / 0.42F));
@@ -684,7 +762,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
             float targetZ = randomNeckAngle(progress, seed, 2)
                     + waveMask * (slowNoise * 0.17F + midNoise * 0.065F
-                    + fineNoise * 0.022F + breathing + walkWave + flightWave + attackWave);
+                    + fineNoise * 0.022F + breathing + walkWave + flightWave + attackWave
+                    + chaseWave);
             float skullApproachBlend = 1.0F - smoothstep(progress / 0.022F);
             float targetX = lerp(randomNeckAngle(progress, seed, 0),
                     -(float)Math.PI * 0.5F, skullApproachBlend)
