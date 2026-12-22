@@ -1057,19 +1057,21 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 targetZ = lerp(targetZ, 0.0F, extension);
             }
             if (attackType == 13) {
-                float coilActive = smoothstep((attack - 0.02F) / 0.18F)
-                        * (1.0F - smoothstep((attack - 0.82F) / 0.16F));
-                // The final quarter of the chain stays curled along the ground.
-                // The upper three quarters sweep into tall, slow spirals.
-                float upperRegion = smoothstep((0.76F - progress) / 0.10F);
-                float rootFade = smoothstep(progress / 0.045F);
+                float coilActive = smoothstep((attack - 0.015F) / 0.12F)
+                        * (1.0F - smoothstep((attack - 0.86F) / 0.12F));
+                // A broad, high-contrast spiral visibly closes around the victim.
+                // Keep the first neck joints mobile while the long upper section
+                // forms several large loops around the lifted target.
+                float upperRegion = smoothstep((0.88F - progress) / 0.16F);
+                float rootFade = smoothstep(progress / 0.025F);
                 float coilRegion = upperRegion * rootFade;
-                float rising = smoothstep((attack - 0.08F) / 0.72F);
-                float coilPhase = progress * 31.0F - rising * 9.5F;
-                float coilAmount = coilActive * coilRegion * (0.72F + rising * 0.48F);
+                float rising = smoothstep((attack - 0.06F) / 0.62F);
+                float coilPhase = progress * 38.0F - rising * 12.0F;
+                float coilAmount = coilActive * coilRegion * (1.05F + rising * 0.72F);
                 targetX += (float)Math.cos(coilPhase) * coilAmount;
                 targetZ += (float)Math.sin(coilPhase) * coilAmount;
-                targetY += coilActive * coilRegion * (float)Math.sin(coilPhase * 0.5F) * 0.32F;
+                targetY += coilActive * coilRegion
+                        * (float)Math.sin(coilPhase * 0.5F) * 0.48F;
             }
 
             // Convert smoothly varying absolute target angles into local joint
