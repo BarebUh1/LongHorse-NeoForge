@@ -9,7 +9,14 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -75,7 +82,16 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         final float[] velocityX = new float[SEGMENTS];
         final float[] velocityY = new float[SEGMENTS];
         final float[] velocityZ = new float[SEGMENTS];
+        final float[] collisionX = new float[SEGMENTS];
+        final float[] collisionY = new float[SEGMENTS];
+        final float[] collisionZ = new float[SEGMENTS];
+        final float[] collisionTargetX = new float[SEGMENTS];
+        final float[] collisionTargetY = new float[SEGMENTS];
+        final float[] collisionTargetZ = new float[SEGMENTS];
+        float headX, headY, headZ;
+        float headVelocityX, headVelocityY, headVelocityZ;
         float previousAge = Float.NaN;
+        boolean headInitialized;
         boolean initialized;
     }
 
@@ -226,20 +242,20 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 .addBox(-3.55F, 3.20F, -4.55F, 7.1F, 1.20F, 7.7F,
                         new CubeDeformation(0.18F))
                 .texOffs(34, 18)
-                .addBox(-3.35F, -2.05F, -12.8F, 6.7F, 3.65F, 8.8F,
+                .addBox(-3.95F, -3.15F, -12.8F, 7.9F, 6.3F, 9.2F,
                         new CubeDeformation(0.20F))
                 .texOffs(68, 18)
-                .addBox(-2.65F, -1.72F, -18.5F, 5.3F, 3.05F, 8.5F,
-                        new CubeDeformation(0.12F))
+                .addBox(-3.72F, -2.92F, -20.8F, 7.44F, 5.84F, 8.4F,
+                        new CubeDeformation(0.16F))
                 .texOffs(0, 60)
-                .addBox(-2.35F, -1.18F, -21.5F, 4.7F, 2.36F, 6.5F,
-                        new CubeDeformation(0.08F))
+                .addBox(-3.38F, -2.58F, -26.6F, 6.76F, 5.16F, 6.4F,
+                        new CubeDeformation(0.12F))
                 .texOffs(36, 60)
-                .addBox(-2.25F, -1.02F, -25.0F, 4.5F, 2.04F, 6.0F,
-                        new CubeDeformation(0.06F))
+                .addBox(-3.12F, -2.36F, -30.4F, 6.24F, 4.72F, 4.2F,
+                        new CubeDeformation(0.10F))
                 .texOffs(20, 36)
-                .addBox(-1.90F, -0.82F, -24.3F, 3.8F, 1.64F, 4.0F,
-                        new CubeDeformation(0.04F))
+                .addBox(-2.75F, -2.05F, -29.8F, 5.5F, 4.1F, 3.8F,
+                        new CubeDeformation(0.08F))
                 .texOffs(40, 36)
                 .addBox(-5.05F, -0.30F, -5.2F, 2.0F, 3.45F, 7.7F,
                         new CubeDeformation(0.22F))
@@ -296,30 +312,30 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     PartPose.offset(x, -4.25F, -5.3F));
         }
 
-        // Compact muzzle proportioned to the cranial vault: broad at the bridge,
-        // softly stepped toward a blunt nose without a long narrow extension.
+        // Broad nasal bridge is now almost as wide and tall as the cranial vault,
+        // tapering only near the blunt nose instead of becoming a thin tube.
         head.addOrReplaceChild("nasal_crest", CubeListBuilder.create()
                 .texOffs(68, 52)
-                .addBox(-1.62F, -0.34F, -23.0F, 3.24F, 0.68F, 13.0F,
-                        new CubeDeformation(0.10F)),
-                PartPose.offset(0.0F, -1.22F, 0.0F));
+                .addBox(-3.05F, -0.82F, -21.0F, 6.10F, 1.64F, 17.0F,
+                        new CubeDeformation(0.14F)),
+                PartPose.offset(0.0F, -1.12F, 0.0F));
 
         head.addOrReplaceChild("left_maxilla", CubeListBuilder.create()
                 .texOffs(0, 60)
-                .addBox(-0.56F, -0.42F, -5.8F, 1.12F, 0.92F, 15.5F,
-                        new CubeDeformation(0.10F)),
-                PartPose.offset(-1.78F, 0.0F, -17.5F));
+                .addBox(-0.82F, -0.92F, -5.8F, 1.64F, 1.84F, 16.0F,
+                        new CubeDeformation(0.12F)),
+                PartPose.offset(-2.05F, 0.0F, -17.2F));
         head.addOrReplaceChild("right_maxilla", CubeListBuilder.create()
                 .texOffs(0, 60)
-                .addBox(-0.56F, -0.42F, -5.8F, 1.12F, 0.92F, 15.5F,
-                        new CubeDeformation(0.10F)),
-                PartPose.offset(1.78F, 0.0F, -17.5F));
+                .addBox(-0.82F, -0.92F, -5.8F, 1.64F, 1.84F, 16.0F,
+                        new CubeDeformation(0.12F)),
+                PartPose.offset(2.05F, 0.0F, -17.2F));
 
-        // Short, broad nasal end with paired nostrils at the front.
+        // The nose keeps the full bridge width before a modest blunt taper.
         head.addOrReplaceChild("nasal_tip", CubeListBuilder.create()
                 .texOffs(96, 100)
-                .addBox(-2.15F, -0.88F, -25.0F, 4.30F, 1.76F, 4.8F,
-                        new CubeDeformation(0.12F)),
+                .addBox(-3.05F, -2.10F, -31.0F, 6.10F, 4.20F, 5.6F,
+                        new CubeDeformation(0.14F)),
                 PartPose.ZERO);
 
         // Distinct cheek arches frame the hollow sockets without filling them.
@@ -348,32 +364,32 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 PartPose.offset(0.0F, 0.10F, 4.20F));
         head.addOrReplaceChild("left_nasal_rail", CubeListBuilder.create()
                 .texOffs(36, 60)
-                .addBox(-0.35F, -0.48F, -0.35F, 0.70F, 0.96F, 14.0F,
-                        new CubeDeformation(0.08F)),
-                PartPose.offset(-1.45F, -1.05F, -17.0F));
+                .addBox(-0.50F, -0.66F, -0.35F, 1.00F, 1.32F, 15.0F,
+                        new CubeDeformation(0.10F)),
+                PartPose.offset(-2.05F, -1.10F, -16.8F));
         head.addOrReplaceChild("right_nasal_rail", CubeListBuilder.create()
                 .texOffs(36, 60)
-                .addBox(-0.35F, -0.48F, -0.35F, 0.70F, 0.96F, 14.0F,
-                        new CubeDeformation(0.08F)),
-                PartPose.offset(1.45F, -1.05F, -17.0F));
+                .addBox(-0.50F, -0.66F, -0.35F, 1.00F, 1.32F, 15.0F,
+                        new CubeDeformation(0.10F)),
+                PartPose.offset(2.05F, -1.10F, -16.8F));
         head.addOrReplaceChild("left_premaxilla", CubeListBuilder.create()
                 .texOffs(88, 88)
-                .addBox(-0.42F, -0.38F, -0.4F, 0.84F, 0.82F, 7.0F,
-                        new CubeDeformation(0.08F)),
-                PartPose.offset(-1.18F, 0.48F, -22.0F));
+                .addBox(-0.66F, -0.60F, -0.4F, 1.32F, 1.20F, 7.5F,
+                        new CubeDeformation(0.10F)),
+                PartPose.offset(-1.72F, 0.45F, -24.2F));
         head.addOrReplaceChild("right_premaxilla", CubeListBuilder.create()
                 .texOffs(88, 88)
-                .addBox(-0.42F, -0.38F, -0.4F, 0.84F, 0.82F, 7.0F,
-                        new CubeDeformation(0.08F)),
-                PartPose.offset(1.18F, 0.48F, -22.0F));
+                .addBox(-0.66F, -0.60F, -0.4F, 1.32F, 1.20F, 7.5F,
+                        new CubeDeformation(0.10F)),
+                PartPose.offset(1.72F, 0.45F, -24.2F));
 
         // Two separate nasal openings.
         head.addOrReplaceChild("left_nostril", CubeListBuilder.create().texOffs(0, 48)
-                .addBox(-0.30F, -0.22F, -0.12F, 0.60F, 0.44F, 0.30F),
-                PartPose.offset(-1.20F, 0.02F, -24.0F));
+                .addBox(-0.44F, -0.34F, -0.12F, 0.88F, 0.68F, 0.34F),
+                PartPose.offset(-2.10F, 0.02F, -30.4F));
         head.addOrReplaceChild("right_nostril", CubeListBuilder.create().texOffs(0, 48)
-                .addBox(-0.30F, -0.22F, -0.12F, 0.60F, 0.44F, 0.30F),
-                PartPose.offset(1.20F, 0.02F, -24.0F));
+                .addBox(-0.44F, -0.34F, -0.12F, 0.88F, 0.68F, 0.34F),
+                PartPose.offset(2.10F, 0.02F, -30.4F));
 
         // Two uneven rows of worn ivory teeth. Individual proportions and angles
         // vary so the arcade looks organic rather than mechanically repeated.
@@ -902,6 +918,31 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         head.xRot += attack * attackPitch(attackType, anticipation, impact, recovery)
                 - preSlamRoar * 0.24F;
         head.yRot += preSlamRoar * (float)Math.sin(ageInTicks * 0.62F) * 0.12F;
+        // A damped head spring removes snapping when the skull changes aim or
+        // reverses direction during a grab. Each axis has its own restrained inertia.
+        if (!neckInertia.headInitialized) {
+            neckInertia.headX = head.xRot;
+            neckInertia.headY = head.yRot;
+            neckInertia.headZ = head.zRot;
+            neckInertia.headInitialized = true;
+        } else if (neckDeltaTime > 0.0F) {
+            float headDamping = (float)Math.pow(0.74F, neckDeltaTime);
+            neckInertia.headVelocityX = clamp((neckInertia.headVelocityX
+                    + angleDifference(head.xRot, neckInertia.headX) * 0.22F * neckDeltaTime)
+                    * headDamping, -0.14F, 0.14F);
+            neckInertia.headVelocityY = clamp((neckInertia.headVelocityY
+                    + angleDifference(head.yRot, neckInertia.headY) * 0.20F * neckDeltaTime)
+                    * headDamping, -0.16F, 0.16F);
+            neckInertia.headVelocityZ = clamp((neckInertia.headVelocityZ
+                    + angleDifference(head.zRot, neckInertia.headZ) * 0.22F * neckDeltaTime)
+                    * headDamping, -0.12F, 0.12F);
+            neckInertia.headX += neckInertia.headVelocityX * neckDeltaTime;
+            neckInertia.headY += neckInertia.headVelocityY * neckDeltaTime;
+            neckInertia.headZ += neckInertia.headVelocityZ * neckDeltaTime;
+        }
+        head.xRot = neckInertia.headX;
+        head.yRot = neckInertia.headY;
+        head.zRot = neckInertia.headZ;
         // The long nasal tip and nostrils have their own tiny bone-joint motion:
         // a breathing flex while calm, stronger tremor and recoil while enraged.
         float muzzleBreath = (float)Math.sin(time * 0.78F + personality * 11.0F);
@@ -1110,6 +1151,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float captiveHeight = captive == null ? 1.8F : captive.getBbHeight();
         float captiveCoilScale = clamp((captiveWidth + 0.55F) / 1.15F, 0.82F, 1.75F);
         float captiveVerticalScale = clamp(captiveHeight / 1.8F, 0.75F, 1.65F);
+        float captiveSizeClass = captiveHeight > 2.8F || captiveWidth > 1.45F ? 1.28F
+                : captiveHeight < 1.0F && captiveWidth < 0.72F ? 0.78F : 1.0F;
 
         for (int i = 0; i < neck.length; i++) {
             float progress = i / (float)(SEGMENTS - 1);
@@ -1232,12 +1275,25 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
             // Attack 12 coils the first length of the neck around the victim.
             // Three traveling loops tighten during the lift and release after impact.
+            if (attackType == 10 || attackType == 11) {
+                float active = smoothstep((attack - 0.035F) / 0.14F)
+                        * (1.0F - smoothstep((attack - 0.82F) / 0.12F));
+                float region = smoothstep((progress - 0.79F) / 0.07F)
+                        * (1.0F - smoothstep((progress - 0.997F) / 0.003F));
+                float phase = ((progress - 0.79F) / 0.21F) * (float)Math.PI
+                        * (10.0F / captiveSizeClass) - attack * 12.0F;
+                float coil = active * region * (0.78F + 0.18F * captiveCoilScale);
+                targetX += (float)Math.cos(phase) * coil;
+                targetZ += (float)Math.sin(phase) * coil;
+                targetY += active * region * (float)Math.sin(phase * 0.5F)
+                        * (0.24F + captiveVerticalScale * 0.10F);
+            }
             if (attackType == 12) {
                 float wrapActive = smoothstep((attack - 0.03F) / 0.18F)
                         * (1.0F - smoothstep((attack - 0.58F) / 0.18F));
-                float wrapRegion = smoothstep(progress / 0.0004F)
-                        * (1.0F - smoothstep((progress - 0.006F) / 0.0025F));
-                float wrapPhase = (progress / 0.006F) * (float)Math.PI * 6.0F
+                float wrapRegion = smoothstep((progress - 0.78F) / 0.07F)
+                        * (1.0F - smoothstep((progress - 0.998F) / 0.002F));
+                float wrapPhase = ((progress - 0.78F) / 0.22F) * (float)Math.PI * 10.0F
                         - attack * (float)Math.PI * 7.0F;
                 float wrapAmount = wrapActive * wrapRegion * 0.82F;
                 targetX += (float)Math.cos(wrapPhase) * wrapAmount;
@@ -1257,12 +1313,13 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             if (attackType == 15 || attackType == 17) {
                 float active = smoothstep((attack - 0.04F) / 0.16F)
                         * (1.0F - smoothstep((attack - 0.88F) / 0.10F));
-                float region = smoothstep(progress / 0.025F)
-                        * (1.0F - smoothstep((progress - 0.985F) / 0.025F));
-                float turns = attackType == 15 ? 5.0F : 7.0F;
+                float region = smoothstep((progress - 0.76F) / 0.07F)
+                        * (1.0F - smoothstep((progress - 0.997F) / 0.003F));
+                float turns = (attackType == 15 ? 5.0F : 7.0F) / captiveSizeClass;
                 float phase = progress * turns * (float)Math.PI * 2.0F
                         - attack * (attackType == 15 ? 9.0F : 13.0F);
-                float radius = attackType == 15 ? 0.92F : 1.12F;
+                float radius = (attackType == 15 ? 0.92F : 1.12F)
+                        * captiveCoilScale;
                 float tightening = 0.72F + smoothstep((attack - 0.22F) / 0.56F) * 0.48F;
                 float coil = active * region * radius * tightening;
                 targetX += (float)Math.cos(phase) * coil;
@@ -1275,8 +1332,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 // The chain closes around the captive from the lower bends upward.
                 // A distinct constriction pulse precedes the lift, matching the
                 // server-side squeeze and making the capture readable at a distance.
-                float coilRegion = smoothstep(progress / 0.035F)
-                        * (1.0F - smoothstep((progress - 0.965F) / 0.035F));
+                float coilRegion = smoothstep((progress - 0.73F) / 0.07F)
+                        * (1.0F - smoothstep((progress - 0.997F) / 0.003F));
                 float constrict = smoothstep((attack - 0.13F) / 0.10F)
                         * (1.0F - smoothstep((attack - 0.36F) / 0.13F));
                 float rising = smoothstep((attack - 0.30F) / 0.54F);
@@ -1300,8 +1357,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 float reach = smoothstep((attack - 0.015F) / 0.045F)
                         * (1.0F - smoothstep((attack - 0.235F) / 0.075F));
                 float reachFront = smoothstep((attack * 4.45F - progress + 0.23F) / 0.28F);
-                float distal = smoothstep((progress - 0.57F) / 0.13F)
-                        * (1.0F - smoothstep((progress - 0.995F) / 0.012F));
+                float distal = smoothstep((progress - 0.80F) / 0.07F)
+                        * (1.0F - smoothstep((progress - 0.998F) / 0.002F));
                 float wrap = smoothstep((attack - 0.105F) / 0.13F)
                         * (1.0F - smoothstep((attack - 0.705F) / 0.12F));
                 float lift = smoothstep((attack - 0.265F) / 0.43F)
@@ -1311,7 +1368,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 float dive = smoothstep((attack - 0.745F) / 0.12F)
                         * (1.0F - smoothstep((attack - 0.895F) / 0.06F));
                 float recoveryWave = smoothstep((attack - 0.875F) / 0.11F);
-                float coilPhase = progress * (62.0F / captiveCoilScale) - attack * 34.0F;
+                float coilPhase = ((progress - 0.80F) / 0.20F)
+                        * (float)Math.PI * (12.0F / captiveSizeClass) - attack * 34.0F;
                 float coilWave = (float)Math.sin(coilPhase);
                 float spiralWave = (float)Math.cos(coilPhase * 0.82F);
                 float captiveFit = lerp(1.0F, captiveCoilScale, distal);
@@ -1342,12 +1400,12 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             // progressively later down the chain. Angular speed is capped to
             // prevent sharp snaps when the head or an attack changes direction.
             float distanceFromSkull = smoothstep(progress / 0.78F);
-            float stiffness = lerp(0.34F, 0.095F, distanceFromSkull);
-            float velocityRetention = lerp(0.56F, 0.78F, distanceFromSkull);
-            float maxAngularSpeed = lerp(0.34F, 0.075F, distanceFromSkull);
-            float attackDrive = smoothstep(attack / 0.12F);
-            stiffness = lerp(stiffness, 0.43F, attackDrive * 0.70F);
-            maxAngularSpeed = lerp(maxAngularSpeed, 0.40F, attackDrive * 0.65F);
+            float stiffness = lerp(0.22F, 0.075F, distanceFromSkull);
+            float velocityRetention = lerp(0.70F, 0.88F, distanceFromSkull);
+            float maxAngularSpeed = lerp(0.18F, 0.050F, distanceFromSkull);
+            float attackDrive = smoothstep((attack - 0.08F) / 0.28F);
+            stiffness = lerp(stiffness, 0.26F, attackDrive * 0.48F);
+            maxAngularSpeed = lerp(maxAngularSpeed, 0.22F, attackDrive * 0.48F);
 
             if (!neckInertia.initialized) {
                 neckInertia.x[i] = targetX;
@@ -1409,6 +1467,79 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 neck[i].zScale = 1.0F;
             }
         }
+        applyNeckObstacleAvoidance(entity, neckInertia);
         neckInertia.initialized = true;
     }
+
+    /**
+     * Samples the articulated spine against block collision shapes. When a
+     * segment's path would cross a solid block, a small local offset is eased
+     * into the next joints, making the neck bend around walls instead of
+     * visibly passing through them. Ray checks are throttled to every fourth
+     * game tick; the offsets themselves are damped every rendered frame.
+     */
+    private void applyNeckObstacleAvoidance(LongHorseEntity entity, NeckInertiaState state) {
+        boolean scanBlocks = entity.tickCount % 4 == 0;
+        float bodyYaw = -entity.getYRot() * ((float)Math.PI / 180.0F);
+        Vec3 rootOffset = new Vec3(neckRoot.x / 16.0D, neckRoot.y / 16.0D,
+                neckRoot.z / 16.0D).yRot(bodyYaw);
+        Vec3 current = entity.position().add(0.0D, 1.5D, 0.0D).add(rootOffset);
+        Quaternionf orientation = new Quaternionf().rotateY(bodyYaw)
+                .rotateZ(neckRoot.zRot).rotateY(neckRoot.yRot).rotateX(neckRoot.xRot);
+
+        for (int i = 0; i < SEGMENTS - 1; i++) {
+            ModelPart part = neck[i];
+            orientation.rotateZ(part.zRot).rotateY(part.yRot).rotateX(part.xRot);
+            int child = i + 1;
+            if (scanBlocks && i % 4 == 0) {
+                Vector3f probe = new Vector3f(neck[child].x / 16.0F,
+                        neck[child].y / 16.0F, neck[child].z / 16.0F);
+                orientation.transform(probe);
+                Vec3 probeEnd = current.add(probe.x, probe.y, probe.z);
+                boolean canCheck = entity.level().hasChunkAt(BlockPos.containing(current.x, current.y, current.z))
+                        && entity.level().hasChunkAt(BlockPos.containing(probeEnd.x, probeEnd.y, probeEnd.z));
+                if (canCheck) {
+                    HitResult hit = entity.level().clip(new ClipContext(current, probeEnd,
+                            ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
+                    if (hit.getType() == HitResult.Type.BLOCK && hit instanceof BlockHitResult blockHit) {
+                        var normal = blockHit.getDirection();
+                        Vector3f localNormal = new Vector3f(normal.getStepX(),
+                                normal.getStepY(), normal.getStepZ());
+                        new Quaternionf(orientation).invert().transform(localNormal);
+                        float pushX = clamp(localNormal.x * 7.5F, -7.5F, 7.5F);
+                        float pushY = clamp(localNormal.y * 7.5F, -7.5F, 7.5F);
+                        float pushZ = clamp(localNormal.z * 7.5F, -7.5F, 7.5F);
+                        for (int spread = 0; spread < 4 && child + spread < SEGMENTS; spread++) {
+                            float falloff = 1.0F - spread * 0.24F;
+                            state.collisionTargetX[child + spread] = pushX * falloff;
+                            state.collisionTargetY[child + spread] = pushY * falloff;
+                            state.collisionTargetZ[child + spread] = pushZ * falloff;
+                        }
+                    } else {
+                        for (int spread = 0; spread < 4 && child + spread < SEGMENTS; spread++) {
+                            state.collisionTargetX[child + spread] = 0.0F;
+                            state.collisionTargetY[child + spread] = 0.0F;
+                            state.collisionTargetZ[child + spread] = 0.0F;
+                        }
+                    }
+                }
+            }
+
+            state.collisionX[child] = lerp(state.collisionX[child],
+                    state.collisionTargetX[child], 0.24F);
+            state.collisionY[child] = lerp(state.collisionY[child],
+                    state.collisionTargetY[child], 0.24F);
+            state.collisionZ[child] = lerp(state.collisionZ[child],
+                    state.collisionTargetZ[child], 0.24F);
+            neck[child].x = state.collisionX[child];
+            neck[child].y += state.collisionY[child];
+            neck[child].z = state.collisionZ[child];
+
+            Vector3f step = new Vector3f(neck[child].x / 16.0F,
+                    neck[child].y / 16.0F, neck[child].z / 16.0F);
+            orientation.transform(step);
+            current = current.add(step.x, step.y, step.z);
+        }
+    }
+
 }
