@@ -48,6 +48,17 @@ public final class ClientEvents {
         }
 
         @Override
+        public boolean shouldRender(LongHorseEntity entity,
+                                    net.minecraft.client.renderer.culling.Frustum frustum,
+                                    double camX, double camY, double camZ) {
+            // The elongated skull and upper neck extend far beyond the entity's
+            // collision box. Expand the render bounds so the skull is not culled
+            // when only its muzzle or upper skull enters the camera frustum.
+            return super.shouldRender(entity, frustum, camX, camY, camZ)
+                    || frustum.isVisible(entity.getBoundingBox().inflate(72.0D, 72.0D, 72.0D));
+        }
+
+        @Override
         public ResourceLocation getTextureLocation(LongHorseEntity entity) {
             return TEXTURE;
         }
