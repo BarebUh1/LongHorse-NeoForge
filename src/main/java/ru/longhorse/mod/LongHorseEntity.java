@@ -122,6 +122,16 @@ public class LongHorseEntity extends PathfinderMob {
                             0.012D + random.nextDouble() * 0.018D,
                             (random.nextDouble() - 0.5D) * 0.012D);
                 }
+                // Thick smoke leaks from the skull sockets during the rage state.
+                if (random.nextFloat() < 0.42F) {
+                    double smokeX = getX() + (random.nextDouble() - 0.5D) * 0.55D;
+                    double smokeY = getY() + 2.35D + random.nextDouble() * 0.35D;
+                    double smokeZ = getZ() + (random.nextDouble() - 0.5D) * 0.55D;
+                    level().addParticle(ParticleTypes.LARGE_SMOKE, smokeX, smokeY, smokeZ,
+                            (random.nextDouble() - 0.5D) * 0.018D,
+                            0.025D + random.nextDouble() * 0.025D,
+                            (random.nextDouble() - 0.5D) * 0.018D);
+                }
                 if (random.nextFloat() < 0.32F) {
                     level().addParticle(ParticleTypes.FLAME,
                             getX() + (random.nextDouble() - 0.5D) * 0.8D,
