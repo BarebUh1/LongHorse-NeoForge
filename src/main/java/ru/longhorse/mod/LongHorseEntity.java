@@ -543,10 +543,27 @@ public class LongHorseEntity extends PathfinderMob {
                 serverLevel.sendParticles(ParticleTypes.POOF,
                         centerX, getY() + lift, centerZ, 3, 0.22D, 0.22D, 0.22D, 0.015D);
             }
-        } else {
-            victim.setNoGravity(grabbedTargetHadNoGravity);
+        } else if (elapsed < ATTACK_ANIMATION_LENGTH - 1) {
+            // Keep the victim attached to the neck during recovery and lower
+            // them smoothly instead of releasing them in mid-air.
+            double release = Mth.clamp((elapsed - 38) / 9.0D, 0.0D, 1.0D);
+            double easedRelease = release * release * (3.0D - 2.0D * release);
+            double releaseHeight = 3.50D * (1.0D - easedRelease) + 0.12D;
+            double sway = Math.sin(turns) * radius * (1.0D - easedRelease);
+            victim.setNoGravity(true);
+            victim.setDeltaMovement(Vec3.ZERO);
+            victim.fallDistance = 0.0F;
+            victim.setPos(centerX + right.x * sway,
+                    getY() + releaseHeight, centerZ);
             victim.setOnGround(false);
-            victim.setDeltaMovement(forward.scale(0.12D).add(0.0D, 0.04D, 0.0D));
+            victim.hurtMarked = true;
+        } else {
+            // End the grab at ground level with no accumulated fall velocity.
+            victim.setNoGravity(grabbedTargetHadNoGravity);
+            victim.setDeltaMovement(Vec3.ZERO);
+            victim.fallDistance = 0.0F;
+            victim.setPos(centerX, getY() + 0.12D, centerZ);
+            victim.setOnGround(true);
             victim.hurtMarked = true;
             entityData.set(GRABBED_TARGET_ID, -1);
         }
