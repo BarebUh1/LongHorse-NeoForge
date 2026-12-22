@@ -1364,7 +1364,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                         * (1.0F - smoothstep((attack - 0.37F) / 0.12F));
                 float strike = smoothstep((attack - 0.31F) / 0.10F)
                         * (1.0F - smoothstep((attack - 0.68F) / 0.14F));
-                float recovery = smoothstep((attack - 0.64F) / 0.20F);
+                float whipRecovery = smoothstep((attack - 0.64F) / 0.20F);
                 float tailRegion = smoothstep((progress - 0.64F) / 0.10F)
                         * (1.0F - smoothstep((progress - 0.998F) / 0.002F));
                 float phase = (progress - 0.64F) * 21.0F - attack * 18.0F;
@@ -1372,11 +1372,11 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 float lateralSnap = (float)Math.cos(phase * 0.82F);
                 float whipPower = strike * (1.0F + phaseBlend * 0.55F);
                 targetX += tailRegion * (windup * 0.44F - whipPower * 0.92F
-                        + recovery * 0.12F) + tailRegion * travelling * whipPower * 0.22F;
+                        + whipRecovery * 0.12F) + tailRegion * travelling * whipPower * 0.22F;
                 targetY += tailRegion * (windup * 0.38F + whipPower * lateralSnap * 0.72F);
                 targetZ += tailRegion * (windup * 0.52F
                         + whipPower * (float)Math.sin(attack * Math.PI * 2.0F) * 1.15F
-                        + recovery * travelling * 0.16F);
+                        + whipRecovery * travelling * 0.16F);
             }
 
             if (attackType == 18) {
