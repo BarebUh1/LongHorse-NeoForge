@@ -226,7 +226,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 .addBox(-3.55F, 3.20F, -4.55F, 7.1F, 1.20F, 7.7F,
                         new CubeDeformation(0.18F))
                 .texOffs(34, 18)
-                .addBox(-2.75F, -2.05F, -12.8F, 5.5F, 3.65F, 8.8F,
+                .addBox(-3.35F, -2.05F, -12.8F, 6.7F, 3.65F, 8.8F,
                         new CubeDeformation(0.20F))
                 .texOffs(68, 18)
                 .addBox(-2.10F, -1.55F, -20.0F, 4.2F, 2.75F, 9.2F,
@@ -306,14 +306,14 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
         head.addOrReplaceChild("left_maxilla", CubeListBuilder.create()
                 .texOffs(0, 60)
-                .addBox(-0.31F, -0.26F, -5.8F, 0.62F, 0.72F, 32.4F,
+                .addBox(-0.49F, -0.30F, -5.8F, 0.98F, 0.82F, 32.4F,
                         new CubeDeformation(0.10F)),
-                PartPose.offset(-1.48F, 0.0F, -13.1F));
+                PartPose.offset(-1.66F, 0.0F, -13.1F));
         head.addOrReplaceChild("right_maxilla", CubeListBuilder.create()
                 .texOffs(0, 60)
                 .addBox(-0.31F, -0.26F, -5.8F, 0.62F, 0.72F, 32.4F,
                         new CubeDeformation(0.10F)),
-                PartPose.offset(1.48F, 0.0F, -13.1F));
+                PartPose.offset(1.66F, 0.0F, -13.1F));
 
         // Long, tapered nasal end with paired nostrils at the tip.
         head.addOrReplaceChild("nasal_tip", CubeListBuilder.create()
@@ -381,13 +381,16 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 CubeListBuilder.create(), PartPose.offset(0.0F, 0.88F, -13.2F));
         for (int row = 0; row < 2; row++) {
             for (int tooth = 0; tooth < 22; tooth++) {
+                // Leave the first four positions near the skull root open;
+                // the arcade starts farther forward instead of crowding the joint.
+                if (tooth < 4) continue;
                 float sideOffset = row == 0 ? -1.02F : 0.38F;
                 float irregular = (float)Math.sin(tooth * 2.17F + row * 1.4F);
                 float x = sideOffset + irregular * 0.14F;
                 float z = -5.0F - tooth * 2.35F
                         + (float)Math.sin(tooth * 1.73F + row) * 0.20F;
-                boolean fang = tooth == 2 || tooth == 19;
-                boolean broken = tooth == 6 || tooth == 13 || (row == 1 && tooth == 16);
+                boolean fang = tooth == 5 || tooth == 18;
+                boolean broken = tooth == 8 || tooth == 13 || (row == 1 && tooth == 16);
                 float height = fang ? 2.45F + Math.abs(irregular) * 0.35F
                         : broken ? 0.72F + Math.abs(irregular) * 0.24F
                         : 1.15F + (irregular + 1.0F) * 0.38F;
@@ -888,7 +891,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         // terminal neck section with the occipital bone without a right angle.
         neckRoot.setPos(headAxis.x, headAxis.y, headAxis.z + 7.0F);
         neckRoot.xRot = (float)Math.sin(time * 0.26F + personality * 4.0F) * 0.035F
-                + deepExhale * 0.055F - flight * 1.42F
+                + deepExhale * 0.055F - smoothstep(flight) * 1.42F
                 - flightTransition * 0.045F - rush * 0.025F;
         neckRoot.yRot = (float)Math.sin(time * 0.21F + personality * 2.0F) * 0.028F
                 + attack * attackYaw(attackType, anticipation, impact, recovery) * 0.42F;
@@ -1125,9 +1128,12 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             // Keep 38% of its natural bends, rather than locking every joint
             // into a perfectly straight line. The eased flight blend makes
             // take-off and landing transitions gradual.
-            float flightStraighten = smoothstep(flight) * 0.80F;
-            // Joint angles settle close to neutral while the whole neck pivots
-            // backward into a near-horizontal flight silhouette.
+            float flightPose = smoothstep(flight);
+            float firstBendMask = 1.0F - smoothstep(progress / 0.12F);
+            // The first bend beside the skull stays almost level with the ground.
+            // Alignment then fades over the first 12% of the neck, so the curve
+            // merges into the rear of the skull without a visible kink.
+            float flightStraighten = flightPose * (0.80F + 0.18F * firstBendMask);
             targetX = lerp(targetX, 0.0F, flightStraighten);
             targetY = lerp(targetY, 0.0F, flightStraighten);
             targetZ = lerp(targetZ, 0.0F, flightStraighten);
