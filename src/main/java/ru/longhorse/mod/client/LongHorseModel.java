@@ -876,6 +876,40 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     ageInTicks / (timeScale * 0.69F), seed ^ 0x2468ACE0) * (0.12F + chase * 0.10F)
                     + chase * (float)Math.sin(ageInTicks * 0.091F + progress * 15.0F) * 0.075F;
 
+            // Rage motion: travelling whip snaps, irregular spirals and upper-neck aiming.
+            float rageTime = ageInTicks * (0.19F + movement * 0.06F);
+            float upperAim = smoothstep((progress - 0.30F) / 0.48F) * chase;
+            float lowerFreedom = chase * (1.0F - smoothstep((progress - 0.12F) / 0.42F));
+            float aimYaw = netHeadYaw * ((float)Math.PI / 180.0F) * 0.58F;
+            float aimPitch = headPitch * ((float)Math.PI / 180.0F) * 0.34F;
+
+            // Narrow, high-energy pulses travel along the joints like a cracking whip.
+            float whipPhase = ageInTicks * 0.48F - progress * 38.0F
+                    + smoothNoise(progress * 7.0F, ageInTicks * 0.035F, seed ^ 0x71C3A5D9) * 2.8F;
+            float whipWave = (float)Math.sin(whipPhase * 2.0F);
+            float whipEnvelope = (0.35F + 0.65F * (float)Math.sin(whipPhase * 0.5F + 1.2F));
+            float whipSnap = chase * whipEnvelope * whipEnvelope * whipWave
+                    * (0.16F + progress * 0.24F);
+
+            // Non-uniform corkscrew motion with changing radius and phase.
+            float spiralPhase = progress * 24.0F - rageTime * 1.8F
+                    + smoothNoise(progress * 4.5F, ageInTicks * 0.025F, seed ^ 0x4B1D2F67) * 3.2F;
+            float spiralRadius = chase * (0.10F + 0.16F * smoothstep(progress / 0.18F))
+                    * (0.65F + 0.35F * (float)Math.sin(ageInTicks * 0.11F + progress * 9.0F));
+            float spiralX = (float)Math.cos(spiralPhase) * spiralRadius;
+            float spiralZ = (float)Math.sin(spiralPhase) * spiralRadius;
+
+            // Upper joints turn toward the player's aim while the lower chain
+            // keeps a separate counter-wave instead of following as one rigid arc.
+            targetX += upperAim * aimPitch + lowerFreedom
+                    * (float)Math.sin(rageTime * 1.7F - progress * 11.0F) * 0.16F
+                    + whipSnap;
+            targetY += upperAim * aimYaw * 0.72F
+                    + lowerFreedom * (float)Math.sin(rageTime * 1.3F + progress * 8.0F) * 0.19F
+                    + spiralRadius * (float)Math.sin(spiralPhase + 0.8F);
+            targetZ += spiralX + whipSnap * (progress > 0.55F ? 0.72F : -0.48F)
+                    + lowerFreedom * (float)Math.cos(rageTime * 1.5F - progress * 9.0F) * 0.13F;
+
             // Attack 12 coils the first length of the neck around the victim.
             // Three traveling loops tighten during the lift and release after impact.
             if (attackType == 12) {
