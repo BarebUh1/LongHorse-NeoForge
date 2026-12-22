@@ -48,6 +48,7 @@ public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> THREAT_TARGET_ID = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
     private static final int ATTACK_ANIMATION_LENGTH = 48;
     private int threatMessageCooldown = 0;
+    private int rageTicks = 0;
     private int lungeCooldown = 0;
     private boolean grabbedTargetHadNoGravity;
 
@@ -138,6 +139,22 @@ public class LongHorseEntity extends PathfinderMob {
         entityData.set(FLIGHT_BLEND, nextBlend);
 
         if (threatMessageCooldown > 0) threatMessageCooldown--;
+        if (rageTicks > 0) {
+            rageTicks--;
+            if (rageTicks == 0 && isAggressive()) {
+                setAggressive(false);
+                setTarget(null);
+                entityData.set(THREAT_TARGET_ID, -1);
+                getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.38D);
+                net.minecraft.network.chat.Component ended =
+                        net.minecraft.network.chat.Component.literal(
+                                "§7[Long Horse] Ярость окончена. Существо успокоилось.");
+                for (Player nearby : level().getEntitiesOfClass(Player.class,
+                        getBoundingBox().inflate(48.0D))) {
+                    nearby.displayClientMessage(ended, false);
+                }
+            }
+        }
         if (lungeCooldown > 0) lungeCooldown--;
         if (getTarget() == null && getThreatTargetId() >= 0) {
             entityData.set(THREAT_TARGET_ID, -1);
@@ -286,6 +303,7 @@ public class LongHorseEntity extends PathfinderMob {
         setGuarding(false);
         setTarget(attacker);
         setAggressive(true);
+        rageTicks = 20 * 30;
         entityData.set(THREAT_TARGET_ID, attacker.getId());
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.82D);
         getNavigation().moveTo(attacker, 2.05D);
