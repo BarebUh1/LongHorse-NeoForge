@@ -262,29 +262,29 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     PartPose.offset(x, -4.25F, -5.3F));
         }
 
-        // Raised nasal crest follows the bridge of the elongated muzzle.
+        // The muzzle is extended forward to roughly three times its former length.
+        // A narrow raised crest and paired maxillae keep the silhouette skeletal.
         head.addOrReplaceChild("nasal_crest", CubeListBuilder.create()
                 .texOffs(68, 96)
-                .addBox(-0.78F, -0.30F, -19.0F, 1.56F, 0.58F, 12.0F,
+                .addBox(-0.78F, -0.30F, -22.0F, 1.56F, 0.58F, 36.0F,
                         new CubeDeformation(0.10F)),
                 PartPose.offset(0.0F, -1.22F, 0.0F));
 
-        // Paired maxillary ridges make the sides of the muzzle less box-like.
         head.addOrReplaceChild("left_maxilla", CubeListBuilder.create()
                 .texOffs(88, 88)
-                .addBox(-0.22F, -0.26F, -5.8F, 0.48F, 0.72F, 10.8F,
+                .addBox(-0.22F, -0.26F, -5.8F, 0.48F, 0.72F, 32.4F,
                         new CubeDeformation(0.10F)),
                 PartPose.offset(-1.12F, 0.0F, -13.1F));
         head.addOrReplaceChild("right_maxilla", CubeListBuilder.create()
                 .texOffs(88, 88)
-                .addBox(-0.26F, -0.26F, -5.8F, 0.48F, 0.72F, 10.8F,
+                .addBox(-0.26F, -0.26F, -5.8F, 0.48F, 0.72F, 32.4F,
                         new CubeDeformation(0.10F)),
                 PartPose.offset(1.12F, 0.0F, -13.1F));
 
-        // A broad but tapered premaxilla forms the blunt front of the horse skull.
+        // Long, tapered nasal end with paired nostrils at the tip.
         head.addOrReplaceChild("nasal_tip", CubeListBuilder.create()
                 .texOffs(96, 100)
-                .addBox(-1.04F, -0.78F, -28.35F, 2.08F, 1.50F, 1.85F,
+                .addBox(-0.82F, -0.58F, -67.0F, 1.64F, 1.16F, 5.55F,
                         new CubeDeformation(0.12F)),
                 PartPose.ZERO);
 
@@ -303,22 +303,25 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         // Two separate nasal openings.
         head.addOrReplaceChild("left_nostril", CubeListBuilder.create().texOffs(0, 48)
                 .addBox(-0.30F, -0.22F, -0.12F, 0.60F, 0.44F, 0.30F),
-                PartPose.offset(-0.48F, 0.12F, -26.35F));
+                PartPose.offset(-0.38F, 0.08F, -65.8F));
         head.addOrReplaceChild("right_nostril", CubeListBuilder.create().texOffs(0, 48)
                 .addBox(-0.30F, -0.22F, -0.12F, 0.60F, 0.44F, 0.30F),
-                PartPose.offset(0.48F, 0.12F, -26.35F));
+                PartPose.offset(0.38F, 0.08F, -65.8F));
 
-        // A straight, even upper dental arcade. The lower jaw is absent;
-        // the teeth remain visible along the underside of the elongated muzzle.
+        // Two visible rows of ivory upper teeth run along the full extended muzzle.
+        // The lower jaw remains absent; alternating long canines break up the even arcade.
         PartDefinition upperTeeth = head.addOrReplaceChild("upper_teeth",
-                CubeListBuilder.create(), PartPose.offset(0.0F, 1.12F, -13.2F));
+                CubeListBuilder.create(), PartPose.offset(0.0F, 0.88F, -13.2F));
         for (int row = 0; row < 2; row++) {
-            for (int tooth = 0; tooth < 8; tooth++) {
+            for (int tooth = 0; tooth < 22; tooth++) {
                 float x = row == 0 ? -0.72F : 0.08F;
-                float z = -12.0F + tooth * 2.15F;
+                float z = -5.0F - tooth * 2.35F;
+                boolean canine = tooth == 2 || tooth == 19;
+                float height = canine ? 2.35F : 1.45F;
+                float width = canine ? 0.72F : 0.52F;
                 upperTeeth.addOrReplaceChild("tooth_" + row + "_" + tooth,
                         CubeListBuilder.create().texOffs(32, 100)
-                                .addBox(x, 0.0F, z, 0.64F, 1.18F, 0.82F,
+                                .addBox(x, 0.0F, z, width, height, 0.72F,
                                         new CubeDeformation(0.025F)),
                         PartPose.ZERO);
             }
