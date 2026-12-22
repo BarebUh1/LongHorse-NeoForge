@@ -34,6 +34,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     };
 
     private final ModelPart rootPart;
+    private final ModelPart headAxis;
     private final ModelPart head;
     private final ModelPart neckRoot;
     private final ModelPart skullManeRoot;
@@ -49,7 +50,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
     public LongHorseModel(ModelPart root) {
         rootPart = root;
-        head = root.getChild("head");
+        headAxis = root.getChild("head_axis");
+        head = headAxis.getChild("head");
         skullManeRoot = head.getChild("skull_mane");
         for (int i = 0; i < skullManeLocks.length; i++) {
             skullManeLocks[i] = skullManeRoot.getChild("skull_lock_" + i);
@@ -159,8 +161,16 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition root = mesh.getRoot();
 
+        // The alignment pivot turns the whole skull 90 degrees so its muzzle
+        // continues upward along the neck's vertical tangent. The child skull
+        // keeps its own local look and attack rotations.
+        PartDefinition headAxis = root.addOrReplaceChild("head_axis",
+                CubeListBuilder.create(),
+                PartPose.offsetAndRotation(0.0F, 10.0F, 0.0F,
+                        (float)Math.PI * 0.5F, 0.0F, 0.0F));
+
         // Rounded braincase built from overlapping beveled volumes for a softer silhouette.
-        PartDefinition head = root.addOrReplaceChild("head", CubeListBuilder.create()
+        PartDefinition head = headAxis.addOrReplaceChild("head", CubeListBuilder.create()
                 .texOffs(0, 18)
                 .addBox(-3.85F, -3.85F, -4.7F, 7.7F, 7.5F, 8.5F,
                         new CubeDeformation(0.52F))
@@ -496,20 +506,22 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         head.zScale = 1.32F;
 
         // The skull freely looks around on its own pivot.
-        head.y = 10.0F + (float)Math.sin(time * 0.72F + personality) * 0.65F
+        headAxis.y = 10.0F + (float)Math.sin(time * 0.72F + personality) * 0.65F
                 + breathPulse * 0.20F - deepExhale * 0.42F
                 - flightTransition * 0.75F - rush * 0.30F
                 + attack * attackHeadOffset(attackType, anticipation, impact, recovery);
-        head.x = (float)Math.sin(time * 0.17F + personality * 2.0F) * 0.30F;
-        head.z = (float)Math.cos(time * 0.14F + personality * 3.0F) * 0.28F;
+        headAxis.x = (float)Math.sin(time * 0.17F + personality * 2.0F) * 0.30F;
+        headAxis.z = (float)Math.cos(time * 0.14F + personality * 3.0F) * 0.28F;
+        headAxis.xRot = (float)Math.PI * 0.5F;
+        head.x = 0.0F;
+        head.y = 0.0F;
+        head.z = 0.0F;
         head.yRot = netHeadYaw * ((float)Math.PI / 180.0F) * 0.82F
                 + (float)Math.sin(time * 0.37F + personality * 5.0F) * 0.11F
                 + smoothNoise(time * 0.10F, 2.0F, seed) * 0.08F;
-        // The neck chain leaves the skull downward along local -Y. Rotating
-        // the skull forward axis (-Z) by +90 degrees points its muzzle upward
-        // along +Y, producing a straight 180-degree neck-to-skull continuation.
-        head.xRot = ((float)Math.PI * 0.5F)
-                + headPitch * ((float)Math.PI / 180.0F) * 0.62F
+        // The parent pivot already aligns the skull with the neck. These
+        // child rotations remain local, so the skull can still turn freely.
+        head.xRot = headPitch * ((float)Math.PI / 180.0F) * 0.62F
                 + (float)Math.sin(time * 0.29F + personality * 8.0F) * 0.07F
                 - pet * 0.12F + deepExhale * 0.16F - flight * 0.24F - rush * 0.32F;
         head.yRot += deepExhale * 0.075F
@@ -523,7 +535,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         // 90-degree base pitch rotates its rear edge onto the neck axis.
         // Keep the neck pivot 13 units below the skull pivot to overlap the
         // terminal neck section with the occipital bone without a right angle.
-        neckRoot.setPos(head.x, head.y - 13.0F, head.z);
+        neckRoot.setPos(headAxis.x, headAxis.y - 13.0F, headAxis.z);
         neckRoot.xRot = (float)Math.sin(time * 0.26F + personality * 4.0F) * 0.035F
                 + deepExhale * 0.055F - flight * 0.18F
                 - flightTransition * 0.12F - rush * 0.28F;
