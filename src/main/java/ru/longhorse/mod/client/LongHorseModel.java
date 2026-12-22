@@ -268,25 +268,25 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         // A narrow raised crest and paired maxillae keep the silhouette skeletal.
         head.addOrReplaceChild("nasal_crest", CubeListBuilder.create()
                 .texOffs(68, 96)
-                .addBox(-0.78F, -0.30F, -22.0F, 1.56F, 0.58F, 36.0F,
+                .addBox(-1.18F, -0.30F, -22.0F, 2.36F, 0.58F, 36.0F,
                         new CubeDeformation(0.10F)),
                 PartPose.offset(0.0F, -1.22F, 0.0F));
 
         head.addOrReplaceChild("left_maxilla", CubeListBuilder.create()
                 .texOffs(88, 88)
-                .addBox(-0.22F, -0.26F, -5.8F, 0.48F, 0.72F, 32.4F,
+                .addBox(-0.31F, -0.26F, -5.8F, 0.62F, 0.72F, 32.4F,
                         new CubeDeformation(0.10F)),
-                PartPose.offset(-1.12F, 0.0F, -13.1F));
+                PartPose.offset(-1.48F, 0.0F, -13.1F));
         head.addOrReplaceChild("right_maxilla", CubeListBuilder.create()
                 .texOffs(88, 88)
-                .addBox(-0.26F, -0.26F, -5.8F, 0.48F, 0.72F, 32.4F,
+                .addBox(-0.31F, -0.26F, -5.8F, 0.62F, 0.72F, 32.4F,
                         new CubeDeformation(0.10F)),
-                PartPose.offset(1.12F, 0.0F, -13.1F));
+                PartPose.offset(1.48F, 0.0F, -13.1F));
 
         // Long, tapered nasal end with paired nostrils at the tip.
         head.addOrReplaceChild("nasal_tip", CubeListBuilder.create()
                 .texOffs(96, 100)
-                .addBox(-0.82F, -0.58F, -67.0F, 1.64F, 1.16F, 5.55F,
+                .addBox(-1.24F, -0.58F, -67.0F, 2.48F, 1.16F, 5.55F,
                         new CubeDeformation(0.12F)),
                 PartPose.ZERO);
 
@@ -305,10 +305,10 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         // Two separate nasal openings.
         head.addOrReplaceChild("left_nostril", CubeListBuilder.create().texOffs(0, 48)
                 .addBox(-0.30F, -0.22F, -0.12F, 0.60F, 0.44F, 0.30F),
-                PartPose.offset(-0.38F, 0.08F, -65.8F));
+                PartPose.offset(-0.58F, 0.08F, -65.8F));
         head.addOrReplaceChild("right_nostril", CubeListBuilder.create().texOffs(0, 48)
                 .addBox(-0.30F, -0.22F, -0.12F, 0.60F, 0.44F, 0.30F),
-                PartPose.offset(0.38F, 0.08F, -65.8F));
+                PartPose.offset(0.58F, 0.08F, -65.8F));
 
         // Two uneven rows of worn ivory teeth. Individual proportions and angles
         // vary so the arcade looks organic rather than mechanically repeated.
@@ -316,9 +316,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 CubeListBuilder.create(), PartPose.offset(0.0F, 0.88F, -13.2F));
         for (int row = 0; row < 2; row++) {
             for (int tooth = 0; tooth < 22; tooth++) {
-                float sideOffset = row == 0 ? -0.72F : 0.08F;
+                float sideOffset = row == 0 ? -1.02F : 0.38F;
                 float irregular = (float)Math.sin(tooth * 2.17F + row * 1.4F);
-                float x = sideOffset + irregular * 0.10F;
+                float x = sideOffset + irregular * 0.14F;
                 float z = -5.0F - tooth * 2.35F
                         + (float)Math.sin(tooth * 1.73F + row) * 0.20F;
                 boolean fang = tooth == 2 || tooth == 19;
@@ -326,7 +326,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 float height = fang ? 2.45F + Math.abs(irregular) * 0.35F
                         : broken ? 0.72F + Math.abs(irregular) * 0.24F
                         : 1.15F + (irregular + 1.0F) * 0.38F;
-                float width = fang ? 0.68F : 0.38F + (1.0F - Math.abs(irregular)) * 0.16F;
+                float width = fang ? 0.82F : 0.46F + (1.0F - Math.abs(irregular)) * 0.19F;
                 float depth = 0.54F + (float)Math.sin(tooth * 1.31F) * 0.10F;
                 float tilt = irregular * 0.13F + (broken ? 0.09F : 0.0F);
                 upperTeeth.addOrReplaceChild("tooth_" + row + "_" + tooth,
@@ -365,19 +365,19 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         muzzleDamage.addOrReplaceChild("muzzle_split_left", CubeListBuilder.create()
                         .texOffs(0, 100).addBox(-0.035F, -0.035F, -0.02F,
                                 0.07F, 0.07F, 2.15F),
-                PartPose.offsetAndRotation(-1.04F, -0.48F, -22.5F, 0.08F, 0.0F, -0.24F));
+                PartPose.offsetAndRotation(-1.42F, -0.48F, -22.5F, 0.08F, 0.0F, -0.24F));
         muzzleDamage.addOrReplaceChild("muzzle_split_right", CubeListBuilder.create()
                         .texOffs(0, 100).addBox(-0.035F, -0.035F, -0.02F,
                                 0.07F, 0.07F, 2.85F),
-                PartPose.offsetAndRotation(1.02F, -0.42F, -39.5F, -0.10F, 0.0F, 0.30F));
+                PartPose.offsetAndRotation(1.40F, -0.42F, -39.5F, -0.10F, 0.0F, 0.30F));
         muzzleDamage.addOrReplaceChild("muzzle_chip_left", CubeListBuilder.create()
                         .texOffs(0, 100).addBox(-0.14F, -0.045F, -0.02F,
                                 0.28F, 0.09F, 0.48F),
-                PartPose.offsetAndRotation(-1.12F, -0.16F, -51.0F, 0.0F, 0.0F, 0.18F));
+                PartPose.offsetAndRotation(-1.52F, -0.16F, -51.0F, 0.0F, 0.0F, 0.18F));
         muzzleDamage.addOrReplaceChild("muzzle_chip_right", CubeListBuilder.create()
                         .texOffs(0, 100).addBox(-0.12F, -0.045F, -0.02F,
                                 0.24F, 0.09F, 0.36F),
-                PartPose.offsetAndRotation(1.10F, -0.12F, -57.0F, 0.0F, 0.0F, -0.22F));
+                PartPose.offsetAndRotation(1.50F, -0.12F, -57.0F, 0.0F, 0.0F, -0.22F));
 
         // Separate emissive geometry follows the actual fracture paths. It is
         // rendered only during rage in a full-bright eyes pass, so the bone
