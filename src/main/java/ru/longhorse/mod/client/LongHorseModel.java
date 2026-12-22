@@ -23,10 +23,11 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private static final int SEGMENTS = 840;
     private static final float SEGMENT_SPACING = 12.5F;
     private static final int MANE_SPACING = 5;
-    private static final int MANE_STATIONS = (SEGMENTS + MANE_SPACING - 1) / MANE_SPACING
-            + (SEGMENTS % MANE_SPACING == 0 ? 1 : 0);
+    private static final int MANE_STATIONS = (SEGMENTS + MANE_SPACING - 2) / MANE_SPACING + 1;
     private static final int MANE_SIDES = 1;
-    private static final int MANE_LOCKS = 5;
+    private static final int MANE_PRIMARY_LOCKS = 5;
+    private static final int MANE_SECONDARY_LOCKS = 3;
+    private static final int MANE_LOCKS = MANE_PRIMARY_LOCKS + MANE_SECONDARY_LOCKS;
     private final ModelPart[][] maneLocks = new ModelPart[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
     private final ModelPart[][] maneTips = new ModelPart[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
     private final float[][] maneTipSwing = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
@@ -381,7 +382,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             // Five dense rows of black locks cover the broad outer face of the neck.
             // Add a final station explicitly so the mane reaches the last segment.
             if (i % MANE_SPACING == 0 || i == SEGMENTS - 1) {
-                int station = i / MANE_SPACING;
+                int station = i == SEGMENTS - 1 ? MANE_STATIONS - 1 : i / MANE_SPACING;
                 for (int side = 0; side < MANE_SIDES; side++) {
                     float sideSign = side == 0 ? -1.0F : 1.0F;
                     PartDefinition maneRoot = segment.addOrReplaceChild(
@@ -389,25 +390,60 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                             CubeListBuilder.create(),
                             PartPose.offset(0.0F, 0.0F, -depth / 2.0F - 0.28F));
                     for (int lock = 0; lock < MANE_LOCKS; lock++) {
-                        float centerDistance = Math.abs(lock - (MANE_LOCKS - 1) * 0.5F);
-                        // Spread the roots nearly edge-to-edge across the broad face,
-                        // rather than leaving the mane as a narrow strip at the center.
-                        float spread = (lock - (MANE_LOCKS - 1) * 0.5F) * 1.08F;
-                        float length = 58.0F + centerDistance * 1.6F
-                                + ((station + lock) % 3) * 1.5F;
-                        float thickness = 1.08F - centerDistance * 0.09F;
+                        boolean undercoat = lock >= MANE_PRIMARY_LOCKS;
+                        int row = undercoat ? lock - MANE_PRIMARY_LOCKS : lock;
+                        int rowCount = undercoat ? MANE_SECONDARY_LOCKS : MANE_PRIMARY_LOCKS;
+                        float centerDistance = Math.abs(row - (rowCount - 1) * 0.5F);
+                        // The top coat spans the broad face; a shorter, offset
+                        // undercoat fills the gaps and gives the mane real depth.
+                        float spread = undercoat
+                                ? (row - (rowCount - 1) * 0.5F) * 1.62F
+                                : (row - (rowCount - 1) * 0.5F) * 1.08F;
+                        float length = undercoat
+                                ? 36.0F + row * 1.8F + ((station + row) % 3) * 1.2F
+                                : 58.0F + centerDistance * 1.6F
+                                + ((station + row) % 3) * 1.5F;
+                        float thickness = undercoat
+                                ? 0.72F - centerDistance * 0.10F
+                                : 1.08F - centerDistance * 0.09F;
+                        float split = undercoat ? 20.0F : 31.0F;
+                        float baseLength = split + 3.0F;
+
+                        // Uneven side barbs and staggered lengths create a
+                        // naturally torn silhouette rather than a straight edge.
+                        float fringeY1 = 4.0F + ((station + row * 2) % 4) * 2.0F;
+                        float fringeY2 = 14.0F + ((station * 3 + row) % 5) * 1.8F;
+                        float fringeLength1 = 4.0F + ((station + lock) % 4) * 1.45F;
+                        float fringeLength2 = 4.5F + ((station * 2 + lock) % 5) * 1.25F;
+                        CubeListBuilder strandShape = CubeListBuilder.create()
+                                .texOffs(108, 54)
+                                .addBox(-thickness / 2.0F, 0.0F, -0.22F,
+                                        thickness, baseLength, 0.44F,
+                                        new CubeDeformation(0.06F))
+                                .texOffs(108, 54)
+                                .addBox(-thickness / 2.0F - 0.20F, fringeY1, -0.17F,
+                                        0.38F, fringeLength1, 0.34F,
+                                        new CubeDeformation(0.025F))
+                                .texOffs(108, 54)
+                                .addBox(thickness / 2.0F - 0.16F, fringeY2, -0.17F,
+                                        0.38F, fringeLength2, 0.34F,
+                                        new CubeDeformation(0.025F));
+
                         PartDefinition lockRoot = maneRoot.addOrReplaceChild("lock_" + lock,
-                                CubeListBuilder.create().texOffs(108, 54)
-                                        .addBox(-thickness / 2.0F, 0.0F, -0.22F,
-                                                thickness, 34.0F, 0.44F,
-                                                new CubeDeformation(0.06F)),
-                                PartPose.offset(spread, 0.0F, sideSign * (lock * 0.12F)));
+                                strandShape,
+                                PartPose.offset(spread, 0.0F,
+                                        sideSign * (row * 0.12F) - (undercoat ? 0.48F : 0.0F)));
                         lockRoot.addOrReplaceChild("tip",
                                 CubeListBuilder.create().texOffs(108, 54)
                                         .addBox(-thickness * 0.40F, 0.0F, -0.18F,
-                                                thickness * 0.80F, length - 31.0F, 0.36F,
-                                                new CubeDeformation(0.035F)),
-                                PartPose.offset(0.0F, 31.0F, 0.0F));
+                                                thickness * 0.80F, length - split, 0.36F,
+                                                new CubeDeformation(0.035F))
+                                        .texOffs(108, 54)
+                                        .addBox(-thickness * 0.60F, (length - split) * 0.48F,
+                                                -0.13F, thickness * 0.22F,
+                                                (length - split) * 0.30F, 0.26F,
+                                                new CubeDeformation(0.02F)),
+                                PartPose.offset(0.0F, split, 0.0F));
                     }
                 }
             }
@@ -659,34 +695,50 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 int group = station * MANE_SIDES + side;
                 float sideSign = side == 0 ? -1.0F : 1.0F;
                 for (int lock = 0; lock < MANE_LOCKS; lock++) {
-                    float phase = lock * 0.72F + side * 0.45F;
-                    float tipLag = 1.0F + lock * 0.34F;
+                    boolean undercoat = lock >= MANE_PRIMARY_LOCKS;
+                    int row = undercoat ? lock - MANE_PRIMARY_LOCKS : lock;
+                    float layerMotion = undercoat ? 1.18F : 1.0F;
+                    float phase = row * 0.72F + side * 0.45F + (undercoat ? 0.38F : 0.0F);
+                    float tipLag = 1.0F + row * 0.34F + (undercoat ? 0.16F : 0.0F);
+                    // Each strand has its own response profile. This makes a
+                    // head snap ripple through the coat instead of moving it as
+                    // one sheet, and gives every gust a varied, uneven result.
+                    float turnSensitivity = 0.72F + random01(seed ^ 0x2F6E2B1D,
+                            station, lock) * 0.88F;
+                    float gustSensitivity = 0.68F + random01(seed ^ 0x6C8E9CF5,
+                            station, lock) * 1.12F;
+                    float strandDelay = 0.78F + random01(seed ^ 0x51A7D39B,
+                            station, lock) * 0.44F;
+
                     float targetSwing = 0.10F + wave * 0.075F * tipLag
-                            + flight * (0.28F + lock * 0.11F)
-                            + rush * (0.58F + lock * 0.16F)
+                            + flight * (0.28F + row * 0.11F) * layerMotion
+                            + rush * (0.58F + row * 0.16F) * layerMotion
                             + movement * (float)Math.sin(limbSwing * 0.7F
                             - station * 0.22F + phase) * 0.10F
-                            + stationWind * windWave * tipLag * 0.85F
-                            + strongGust * (0.62F + lock * 0.24F);
+                            + stationWind * windWave * tipLag * 0.85F * gustSensitivity
+                            + strongGust * (0.62F + row * 0.24F) * gustSensitivity;
                     float targetSide = sideSign * (0.08F + secondary * 0.055F * tipLag)
                             + (float)Math.sin(ageInTicks * 0.13F + phase
                             + station * 0.12F) * 0.045F
-                            + windDirection * stationWind * (0.75F + lock * 0.22F)
-                            + strongGustDirection * strongGust * (0.48F + lock * 0.20F);
+                            + windDirection * stationWind * (0.75F + row * 0.22F)
+                            * gustSensitivity
+                            + strongGustDirection * strongGust * (0.48F + row * 0.20F)
+                            * gustSensitivity;
 
-                    // Angular acceleration is strongest near the skull and
-                    // travels down the mane with a subtle delay.
+                    // Individual spring impulses from skull yaw and pitch,
+                    // with per-strand sensitivity and delayed follow-through.
                     if (maneDt > 0.0F) {
                         maneVelocity[group][lock] += pitchDelta * 0.0018F
-                                * stationWeight * tipLag;
+                                * stationWeight * tipLag * turnSensitivity;
                         maneSideVelocity[group][lock] -= yawDelta * 0.0028F
-                                * stationWeight * tipLag * sideSign;
-                        float spring = 0.16F / tipLag;
+                                * stationWeight * tipLag * turnSensitivity * sideSign;
+                        float spring = (0.16F / tipLag) * strandDelay;
                         maneVelocity[group][lock] += (targetSwing - maneSwing[group][lock])
                                 * spring * maneDt;
                         maneSideVelocity[group][lock] += (targetSide - maneSideSwing[group][lock])
                                 * spring * maneDt;
-                        float damping = (0.30F + lock * 0.035F) * maneDt;
+                        float damping = (0.30F + row * 0.035F + (undercoat ? 0.015F : 0.0F))
+                                * maneDt;
                         maneVelocity[group][lock] *= Math.max(0.0F, 1.0F - damping);
                         maneSideVelocity[group][lock] *= Math.max(0.0F, 1.0F - damping);
                         maneSwing[group][lock] += maneVelocity[group][lock] * maneDt;
@@ -696,27 +748,30 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     ModelPart strand = maneLocks[group][lock];
                     strand.xRot = maneSwing[group][lock];
                     strand.zRot = maneSideSwing[group][lock];
-                    strand.yRot = (float)Math.sin(ageInTicks * 0.09F
+                    strand.yRot = (float)Math.sin(ageInTicks * 0.09F * strandDelay
                             - station * 0.16F + phase) * 0.035F;
 
-                    // The last section of every lock has its own spring,
-                    // damping, inertia and wind response instead of bending
-                    // as a rigid extension of the root strand.
+                    // The tip has its own spring and also receives a smaller
+                    // rotational impulse, so long ends whip after the roots.
                     float tipTarget = 0.045F + wave * 0.11F * tipLag
-                            + flight * (0.18F + lock * 0.08F)
-                            + rush * (0.30F + lock * 0.12F)
-                            + stationWind * windWave * tipLag * 1.25F
-                            + strongGust * (0.38F + lock * 0.18F);
-                    float tipSideTarget = targetSide * (0.72F + lock * 0.10F)
-                            + strongGustDirection * strongGust * 0.30F;
+                            + flight * (0.18F + row * 0.08F) * layerMotion
+                            + rush * (0.30F + row * 0.12F) * layerMotion
+                            + stationWind * windWave * tipLag * 1.25F * gustSensitivity
+                            + strongGust * (0.38F + row * 0.18F) * gustSensitivity;
+                    float tipSideTarget = targetSide * (0.72F + row * 0.10F)
+                            + strongGustDirection * strongGust * 0.30F * gustSensitivity;
                     if (maneDt > 0.0F) {
                         float tipSpring = 0.27F / (tipLag * 0.82F);
                         maneTipVelocity[group][lock] +=
-                                (tipTarget - maneTipSwing[group][lock]) * tipSpring * maneDt;
+                                pitchDelta * 0.0011F * stationWeight * turnSensitivity
+                                + (tipTarget - maneTipSwing[group][lock]) * tipSpring * maneDt;
+                        maneTipSideVelocity[group][lock] -=
+                                yawDelta * 0.0015F * stationWeight * turnSensitivity * sideSign;
                         maneTipSideVelocity[group][lock] +=
                                 (tipSideTarget - maneTipSideSwing[group][lock])
                                         * tipSpring * 0.78F * maneDt;
-                        float tipDamping = (0.22F + lock * 0.025F) * maneDt;
+                        float tipDamping = (0.22F + row * 0.025F
+                                + (undercoat ? 0.015F : 0.0F)) * maneDt;
                         maneTipVelocity[group][lock] *= Math.max(0.0F, 1.0F - tipDamping);
                         maneTipSideVelocity[group][lock] *= Math.max(0.0F, 1.0F - tipDamping);
                         maneTipSwing[group][lock] += maneTipVelocity[group][lock] * maneDt;
@@ -725,7 +780,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     ModelPart tip = maneTips[group][lock];
                     tip.xRot = maneTipSwing[group][lock];
                     tip.zRot = maneTipSideSwing[group][lock];
-                    tip.yRot = (float)Math.sin(ageInTicks * 0.12F
+                    tip.yRot = (float)Math.sin(ageInTicks * 0.12F * strandDelay
                             - station * 0.23F + phase * 1.4F) * 0.055F;
                 }
             }
