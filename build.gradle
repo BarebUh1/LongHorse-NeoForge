@@ -43,7 +43,7 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
 }
 sourceSets.main.resources.srcDir generateModMetadata
 
-// Build a detailed 4096px warm-bone / espresso-brown atlas at build time.
+// Build a detailed 4096px warm-bone / raven-black mane atlas at build time.
 def generatedLongHorseResources = layout.buildDirectory.dir('generated/longHorseResources')
 def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
     def textureFile = generatedLongHorseResources.map {
@@ -154,6 +154,9 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
         paintTile(20, 48, 24, 12, 'bone', 413)
         paintTile(84, 36, 16, 14, 'mane', 414)
         paintTile(100, 36, 24, 14, 'bone', 415)
+        // Dedicated long strip for the single-face neck mane. Its height
+        // covers the overlapping locks along the complete segmented neck.
+        paintTile(108, 54, 12, 64, 'mane', 420)
         // The socket inset UVs are used directly by the skull model.
         // Fill them with a deep, non-reflective umber-black instead of leaving
         // transparent atlas pixels; a warm rim keeps the cavities readable.
@@ -170,20 +173,36 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
         graphics.setStroke(new BasicStroke((float)(1.15F * scale), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND))
         def detail = new Random(20261222L)
 
-        // Fine black hair filaments with a subtle warm sheen.
+        // Fine raven-black hair filaments with restrained charcoal glints.
         for (int i = 0; i < 420; i++) {
             int x = 84 * scale + detail.nextInt(16 * scale)
             int y = 36 * scale + detail.nextInt(14 * scale)
             int length = (3 + detail.nextInt(42)) * scale
             boolean highlight = detail.nextInt(5) == 0
             graphics.setColor(highlight
-                    ? new Color(91, 73, 60, 42 + detail.nextInt(72))
-                    : new Color(2, 2, 3, 55 + detail.nextInt(100)))
+                    ? new Color(42, 42, 46, 42 + detail.nextInt(72))
+                    : new Color(1, 1, 2, 55 + detail.nextInt(100)))
             graphics.setStroke(new BasicStroke((float)((highlight ? 0.55F : 0.8F) * scale),
                     BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND))
             graphics.drawLine(x, y, x + (detail.nextInt(5) - 2) * scale,
                     Math.min(50 * scale - 1, y + length))
         }
+        // Build individual long fibres in the dorsal mane strip. Dark grooves
+        // and sparse charcoal highlights keep the hair black rather than brown.
+        for (int i = 0; i < 1100; i++) {
+            int x = 108 * scale + detail.nextInt(12 * scale)
+            int y = 54 * scale + detail.nextInt(64 * scale)
+            int length = (3 + detail.nextInt(58)) * scale
+            boolean highlight = detail.nextInt(7) == 0
+            graphics.setColor(highlight
+                    ? new Color(43, 43, 47, 35 + detail.nextInt(55))
+                    : new Color(0, 0, 1, 40 + detail.nextInt(95)))
+            graphics.setStroke(new BasicStroke((float)((highlight ? 0.45F : 0.75F) * scale),
+                    BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND))
+            graphics.drawLine(x, y, x + (detail.nextInt(5) - 2) * scale,
+                    Math.min(118 * scale - 1, y + length))
+        }
+
         // A few broken, tapered-looking tips create an irregular silhouette
         // in the texture rather than a perfectly uniform black strip.
         for (int i = 0; i < 70; i++) {
