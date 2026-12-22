@@ -101,16 +101,16 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
                         b = 190.0D + grain * 2.1D + cloud * 0.38D + marble * 0.52D + wash * 0.48D
                                 + stain * 0.78D + pore - patina * 0.68D
                     } else if (kind == 'mane') {
-                        // Layered raven-black hair: individual fibres catch a faint
-                        // charcoal-brown sheen while the deeper grooves stay almost black.
-                        double filament = Math.sin(x * 0.105D + Math.sin(y * 0.021D) * 2.4D) * 8.0D
-                                + Math.sin(x * 0.31D + y * 0.018D) * 3.2D
-                                + Math.sin(x * 0.027D - y * 0.033D) * 2.2D
-                        double clump = Math.max(0.0D, Math.sin(x * 0.043D + Math.sin(y * 0.012D) * 1.6D)) * 5.0D
-                        double glint = random.nextDouble() < 0.045D ? 13.0D : 0.0D
-                        r = 8.0D + grain * 2.0D + filament + clump + glint
-                        g = 7.0D + grain * 1.8D + filament * 0.90D + clump * 0.82D + glint * 0.86D
-                        b = 8.0D + grain * 1.6D + filament * 0.82D + clump * 0.75D + glint * 0.94D
+                        // Deep neutral-black hair: fine charcoal strands remain visible without brown sheen.
+                        double filament = Math.sin(x * 0.105D + Math.sin(y * 0.021D) * 2.4D) * 3.4D
+                                + Math.sin(x * 0.31D + y * 0.018D) * 1.3D
+                                + Math.sin(x * 0.027D - y * 0.033D) * 0.9D
+                        double clump = Math.max(0.0D, Math.sin(x * 0.043D + Math.sin(y * 0.012D) * 1.6D)) * 1.8D
+                        double glint = random.nextDouble() < 0.025D ? 5.0D : 0.0D
+                        // Neutral near-black fibres: no brown or warm tint.
+                        r = 2.5D + grain * 0.9D + filament + clump + glint
+                        g = 2.5D + grain * 0.9D + filament + clump + glint
+                        b = 3.0D + grain * 0.9D + filament * 1.05D + clump + glint * 1.08D
                     } else if (kind == 'tooth') {
                         double enamel = Math.sin(ny * Math.PI) * 9.0D + cloud * 0.3D + grain * 1.5D
                         r = 232.0D + enamel
