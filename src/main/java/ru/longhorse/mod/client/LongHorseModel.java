@@ -744,20 +744,25 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     float strandDelay = 0.78F + random01(seed ^ 0x51A7D39B,
                             station, lock) * 0.44F;
 
+                    float rageWhip = chase * (float)Math.sin(ageInTicks * 0.42F
+                            - station * 0.29F + row * 0.9F + phase) * (0.20F + row * 0.045F);
                     float targetSwing = 0.10F + wave * 0.075F * tipLag
                             + flight * (0.28F + row * 0.11F) * layerMotion
                             + rush * (0.58F + row * 0.16F) * layerMotion
                             + movement * (float)Math.sin(limbSwing * 0.7F
                             - station * 0.22F + phase) * 0.10F
                             + stationWind * windWave * tipLag * 0.85F * gustSensitivity
-                            + strongGust * (0.62F + row * 0.24F) * gustSensitivity;
+                            + strongGust * (0.62F + row * 0.24F) * gustSensitivity
+                            + rageWhip;
                     float targetSide = sideSign * (0.08F + secondary * 0.055F * tipLag)
                             + (float)Math.sin(ageInTicks * 0.13F + phase
                             + station * 0.12F) * 0.045F
                             + windDirection * stationWind * (0.75F + row * 0.22F)
                             * gustSensitivity
                             + strongGustDirection * strongGust * (0.48F + row * 0.20F)
-                            * gustSensitivity;
+                            * gustSensitivity
+                            + chase * (float)Math.cos(ageInTicks * 0.36F
+                            - station * 0.24F + row * 1.1F) * 0.16F;
 
                     // Individual spring impulses from skull yaw and pitch,
                     // with per-strand sensitivity and delayed follow-through.
