@@ -50,6 +50,7 @@ public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Float> RAGE_BLEND = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> BONE_REPAIRING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final int ATTACK_ANIMATION_LENGTH = 48;
+    private static final int FAR_END_SLAM_DURATION = 240;
     private int threatMessageCooldown = 0;
     private int rageTicks = 0;
     private int lungeCooldown = 0;
@@ -65,6 +66,12 @@ public class LongHorseEntity extends PathfinderMob {
     private double aerialOrbitCenterX;
     private double aerialOrbitCenterY;
     private double aerialOrbitCenterZ;
+    private double grabbedTargetCenterX;
+    private double grabbedTargetCenterZ;
+    private double grabbedTargetGroundY;
+    private double grabbedTargetLiftBaseY;
+    private double grabbedTargetSlamHeight;
+    private boolean farEndSlamImpacted;
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -332,15 +339,13 @@ public class LongHorseEntity extends PathfinderMob {
         if (isFlying() && getTarget() instanceof LivingEntity airTarget
                 && airTarget.isAlive() && getAttackTicks() == 0 && airAttackCooldown <= 0
                 && distanceToSqr(airTarget) <= 256.0D) {
-            int aerialType = 15 + random.nextInt(3);
+            int aerialType = random.nextInt(100) < 22 ? 18 : 15 + random.nextInt(3);
             entityData.set(ATTACK_TYPE, aerialType);
-            entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_LENGTH);
-            boolean aerialGrab = aerialType == 15 || aerialType == 17;
+            entityData.set(ATTACK_TICKS, attackDuration(aerialType));
+            boolean aerialGrab = aerialType == 15 || aerialType == 17 || aerialType == 18;
             entityData.set(GRABBED_TARGET_ID, aerialGrab ? airTarget.getId() : -1);
             if (aerialGrab) {
-                grabbedTargetHadNoGravity = airTarget.isNoGravity();
-                grabbedTargetOriginalYaw = airTarget.getYRot();
-                grabbedTargetOriginalPitch = airTarget.getXRot();
+                rememberGrabbedTarget(airTarget);
             }
             if (aerialType == 17) {
                 aerialOrbitCenterX = airTarget.getX();
@@ -348,9 +353,10 @@ public class LongHorseEntity extends PathfinderMob {
                 aerialOrbitCenterZ = airTarget.getZ();
             }
             airAttackCooldown = 150;
-            playSound(aerialType == 16 ? SoundEvents.WARDEN_SONIC_BOOM
-                    : SoundEvents.PHANTOM_BITE, aerialType == 16 ? 1.8F : 1.35F,
-                    aerialType == 16 ? 0.72F : 0.82F);
+            playSound(aerialType == 18 ? SoundEvents.WARDEN_ROAR
+                    : aerialType == 16 ? SoundEvents.WARDEN_SONIC_BOOM : SoundEvents.PHANTOM_BITE,
+                    aerialType == 16 ? 1.8F : 1.35F,
+                    aerialType == 18 ? 0.55F : aerialType == 16 ? 0.72F : 0.82F);
         }
         if (getTarget() == null && getThreatTargetId() >= 0) {
             entityData.set(THREAT_TARGET_ID, -1);
@@ -398,7 +404,7 @@ public class LongHorseEntity extends PathfinderMob {
             boolean hasCombatTarget = combatTarget != null && combatTarget.isAlive();
             boolean attackingInFlight = getAttackTicks() > 0 && hasCombatTarget;
             LivingEntity flightTarget = hasCombatTarget ? combatTarget : owner;
-            if ((getAttackType() == 16 || getAttackType() == 17)
+            if ((getAttackType() == 16 || getAttackType() == 17 || getAttackType() == 18)
                     && getAttackTicks() > 0) {
                 // Dive and spiral attacks have their own 3D steering in
                 // applySpecialAttackMotion; do not overwrite that trajectory.
@@ -562,22 +568,172 @@ public class LongHorseEntity extends PathfinderMob {
             // Make the signature neck-wrap lift a frequent, unmistakable move
             // instead of a rare 10% roll that players may almost never see.
             int next = huntingPlayer
-                    ? (roll < 32 ? 13 : roll < 52 ? 9 : roll < 68 ? 10
-                        : roll < 82 ? 11 : 12)
-                    : (roll < 30 ? 13 : roll < 48 ? 1 + random.nextInt(8)
+                    ? (roll < 22 ? 18 : roll < 38 ? 13 : roll < 54 ? 9
+                        : roll < 68 ? 10 : roll < 84 ? 11 : 12)
+                    : (roll < 15 ? 18 : roll < 30 ? 13 : roll < 48 ? 1 + random.nextInt(8)
                         : roll < 65 ? 9 : roll < 78 ? 10 : roll < 90 ? 11 : 12);
-            if (next == getAttackType()) next = next >= 11 ? 1 : next + 1;
+            if (next == getAttackType()) next = next == 18 ? 13 : next >= 11 ? 1 : next + 1;
             entityData.set(ATTACK_TYPE, next);
-            entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_LENGTH);
-            boolean grabsTarget = next >= 10 && next <= 13;
+            entityData.set(ATTACK_TICKS, attackDuration(next));
+            boolean grabsTarget = (next >= 10 && next <= 13) || next == 18;
             entityData.set(GRABBED_TARGET_ID, grabsTarget ? target.getId() : -1);
             if (grabsTarget) {
-                grabbedTargetHadNoGravity = livingTarget.isNoGravity();
-                grabbedTargetOriginalYaw = livingTarget.getYRot();
-                grabbedTargetOriginalPitch = livingTarget.getXRot();
+                rememberGrabbedTarget(livingTarget);
             }
         }
         return hit;
+    }
+
+    private static int attackDuration(int type) {
+        return type == 18 ? FAR_END_SLAM_DURATION : ATTACK_ANIMATION_LENGTH;
+    }
+
+    private void rememberGrabbedTarget(LivingEntity victim) {
+        grabbedTargetHadNoGravity = victim.isNoGravity();
+        grabbedTargetOriginalYaw = victim.getYRot();
+        grabbedTargetOriginalPitch = victim.getXRot();
+        grabbedTargetCenterX = victim.getX();
+        grabbedTargetCenterZ = victim.getZ();
+        grabbedTargetGroundY = findGroundY(victim.getX(), victim.getY(), victim.getZ());
+        grabbedTargetLiftBaseY = Math.max(grabbedTargetGroundY + 1.0D, victim.getY());
+        grabbedTargetSlamHeight = Math.max(grabbedTargetGroundY + 100.0D,
+                grabbedTargetLiftBaseY + 30.0D);
+        farEndSlamImpacted = false;
+    }
+
+    private double findGroundY(double x, double y, double z) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(
+                Mth.floor(x), Mth.floor(y), Mth.floor(z));
+        for (int i = 0; i < 384 && cursor.getY() > level().getMinBuildHeight(); i++) {
+            BlockPos below = cursor.below();
+            if (!level().getBlockState(below).isAir()) return cursor.getY();
+            cursor.move(0, -1, 0);
+        }
+        return Mth.floor(y);
+    }
+
+    /**
+     * A long-range finisher driven by the far end of the neck. The victim is
+     * enclosed, raised to 100 blocks above the local ground, held briefly,
+     * then accelerated down into a single 20-damage impact.
+     */
+    private void applyFarEndNeckSlam(LivingEntity victim, int elapsed) {
+        double centerX = grabbedTargetCenterX;
+        double centerZ = grabbedTargetCenterZ;
+        double groundY = grabbedTargetGroundY;
+        double baseY = grabbedTargetLiftBaseY;
+        double topY = grabbedTargetSlamHeight;
+        Vec3 forward = new Vec3(centerX - getX(), 0.0D, centerZ - getZ());
+        if (forward.lengthSqr() < 1.0E-4D) {
+            Vec3 look = getLookAngle();
+            forward = new Vec3(look.x, 0.0D, look.z);
+        }
+        if (forward.lengthSqr() < 1.0E-4D) forward = new Vec3(0.0D, 0.0D, 1.0D);
+        forward = forward.normalize();
+        Vec3 right = new Vec3(-forward.z, 0.0D, forward.x);
+
+        victim.setNoGravity(true);
+        victim.setDeltaMovement(Vec3.ZERO);
+        victim.fallDistance = 0.0F;
+        victim.setOnGround(false);
+
+        double angle = elapsed * 0.42D;
+        double radius;
+        double y;
+        double offsetX = 0.0D;
+        double offsetZ = 0.0D;
+        if (elapsed < 24) {
+            // Reach: the distal neck darts past the target and hooks around it.
+            double reach = elapsed / 23.0D;
+            radius = 1.18D - reach * 0.30D;
+            offsetX = Math.cos(angle) * radius;
+            offsetZ = Math.sin(angle) * radius;
+            y = baseY + 0.15D + Math.sin(reach * Math.PI) * 0.24D;
+        } else if (elapsed < 64) {
+            // Wrap: the last part of the neck makes several tightening turns.
+            double wrap = Mth.clamp((elapsed - 24) / 39.0D, 0.0D, 1.0D);
+            double eased = wrap * wrap * (3.0D - 2.0D * wrap);
+            radius = 0.88D - eased * 0.48D;
+            offsetX = Math.cos(angle) * radius;
+            offsetZ = Math.sin(angle) * radius;
+            y = baseY + 0.22D + Math.sin(angle * 1.6D) * 0.10D;
+        } else if (elapsed < 164) {
+            // Lift: a slow, weighty spiral carries the captive up to 100 blocks.
+            double lift = Mth.clamp((elapsed - 64) / 100.0D, 0.0D, 1.0D);
+            double eased = lift * lift * (3.0D - 2.0D * lift);
+            radius = 0.40D - eased * 0.13D;
+            offsetX = Math.cos(angle * 0.72D) * radius;
+            offsetZ = Math.sin(angle * 0.72D) * radius;
+            y = baseY + (topY - baseY) * eased;
+        } else if (elapsed < 178) {
+            // Hold at full extension while the coil tightens before the throw.
+            double tighten = Mth.clamp((elapsed - 164) / 13.0D, 0.0D, 1.0D);
+            radius = 0.27D - tighten * 0.10D;
+            offsetX = Math.cos(angle * 0.55D) * radius;
+            offsetZ = Math.sin(angle * 0.55D) * radius;
+            y = topY + Math.sin(elapsed * 0.32D) * 0.12D;
+        } else if (elapsed < 200) {
+            // Slam: acceleration increases through the fall for a heavy impact.
+            double fall = Mth.clamp((elapsed - 178) / 22.0D, 0.0D, 1.0D);
+            double acceleratedFall = fall * fall;
+            radius = 0.17D * (1.0D - fall);
+            offsetX = Math.cos(angle) * radius;
+            offsetZ = Math.sin(angle) * radius;
+            y = groundY + (topY - groundY) * (1.0D - acceleratedFall);
+            victim.setXRot(grabbedTargetOriginalPitch + (float)(fall * 72.0D));
+        } else if (elapsed < 216) {
+            // Impact aftermath: keep the captive at the ground while debris clears.
+            double shake = (1.0D - (elapsed - 200) / 16.0D) * 0.055D;
+            offsetX = Math.sin(elapsed * 1.7D) * shake;
+            offsetZ = Math.cos(elapsed * 1.4D) * shake;
+            y = groundY;
+            victim.setOnGround(true);
+        } else {
+            // Release with the original gravity and orientation after the slam.
+            victim.setNoGravity(grabbedTargetHadNoGravity);
+            victim.setPos(centerX, groundY, centerZ);
+            victim.setYRot(grabbedTargetOriginalYaw);
+            victim.setYBodyRot(grabbedTargetOriginalYaw);
+            victim.setYHeadRot(grabbedTargetOriginalYaw);
+            victim.setXRot(grabbedTargetOriginalPitch);
+            victim.setDeltaMovement(forward.scale(0.16D).add(0.0D, 0.10D, 0.0D));
+            victim.setOnGround(false);
+            victim.hurtMarked = true;
+            entityData.set(GRABBED_TARGET_ID, -1);
+            return;
+        }
+
+        victim.setPos(centerX + right.x * offsetX, y,
+                centerZ + right.z * offsetZ);
+        float turn = (float)(Math.sin(angle) * 24.0D);
+        victim.setYRot(grabbedTargetOriginalYaw + turn);
+        victim.setYBodyRot(grabbedTargetOriginalYaw + turn);
+        victim.setYHeadRot(grabbedTargetOriginalYaw + turn);
+        if (elapsed < 178) {
+            victim.setXRot(grabbedTargetOriginalPitch
+                    + (float)Math.sin(angle * 0.65D) * 9.0F);
+        }
+        victim.hurtMarked = true;
+
+        if (elapsed == 0) {
+            playSound(SoundEvents.PHANTOM_BITE, 1.8F, 0.48F);
+        } else if (elapsed == 64) {
+            playSound(SoundEvents.WARDEN_SONIC_BOOM, 1.8F, 0.58F);
+            if (level() instanceof ServerLevel serverLevel) {
+                serverLevel.sendParticles(ParticleTypes.CLOUD,
+                        centerX, baseY + 0.9D, centerZ, 18,
+                        0.55D, 0.45D, 0.55D, 0.045D);
+            }
+        } else if (elapsed >= 200 && !farEndSlamImpacted) {
+            farEndSlamImpacted = true;
+            victim.setPos(centerX, groundY, centerZ);
+            victim.setOnGround(true);
+            victim.setXRot(grabbedTargetOriginalPitch);
+            victim.hurtMarked = true;
+            victim.hurt(damageSources().mobAttack(this), 20.0F);
+            spawnNeckSlamEffects(centerX, groundY, centerZ);
+            playSound(SoundEvents.WARDEN_ROAR, 2.2F, 0.52F);
+        }
     }
 
     /**
@@ -757,6 +913,21 @@ public class LongHorseEntity extends PathfinderMob {
 
     private void applySpecialAttackMotion() {
         int type = getAttackType();
+        if (type == 18) {
+            Entity captured = level().getEntity(entityData.get(GRABBED_TARGET_ID));
+            if (!(captured instanceof LivingEntity victim)) {
+                entityData.set(GRABBED_TARGET_ID, -1);
+                return;
+            }
+            if (!victim.isAlive()) {
+                victim.setNoGravity(grabbedTargetHadNoGravity);
+                entityData.set(GRABBED_TARGET_ID, -1);
+                return;
+            }
+            int elapsed = FAR_END_SLAM_DURATION - getAttackTicks();
+            applyFarEndNeckSlam(victim, elapsed);
+            return;
+        }
         if (type == 15 || type == 16 || type == 17) {
             int elapsed = ATTACK_ANIMATION_LENGTH - getAttackTicks();
             LivingEntity target = getTarget();
@@ -945,7 +1116,7 @@ public class LongHorseEntity extends PathfinderMob {
     public int getAttackTicks() { return entityData.get(ATTACK_TICKS); }
     public float getAttackProgress() {
         return getAttackTicks() > 0
-                ? 1.0F - getAttackTicks() / (float)ATTACK_ANIMATION_LENGTH : 0.0F;
+                ? 1.0F - getAttackTicks() / (float)attackDuration(getAttackType()) : 0.0F;
     }
 
     public void setFlying(boolean value) {
