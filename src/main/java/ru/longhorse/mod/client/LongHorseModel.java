@@ -14,7 +14,7 @@ import ru.longhorse.mod.LongHorseEntity;
 
 /**
  * Long Horse: detailed equine skull, bone-coloured articulated neck and
- * bare bone surface with no mane. The final neck run rises above the lowered skull.
+ * sculpted jawless equine skull and a dense, continuous mane along the neck.
  */
 public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(
@@ -22,7 +22,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
     private static final int SEGMENTS = 840;
     private static final float SEGMENT_SPACING = 12.5F;
-    private static final int MANE_STATIONS = 42;
+    private static final int MANE_SPACING = 5;
+    private static final int MANE_STATIONS = (SEGMENTS + MANE_SPACING - 1) / MANE_SPACING;
     private static final int MANE_SIDES = 2;
     private static final int MANE_LOCKS = 3;
     private final ModelPart[][] maneLocks = new ModelPart[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
@@ -59,7 +60,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             neck[i] = neck[i - 1].getChild(String.format("neck_%03d", i));
         }
         for (int station = 0; station < MANE_STATIONS; station++) {
-            ModelPart anchor = neck[station * 20];
+            ModelPart anchor = neck[Math.min(station * MANE_SPACING, SEGMENTS - 1)];
             for (int side = 0; side < MANE_SIDES; side++) {
                 ModelPart maneRootPart = anchor.getChild(String.format("mane_root_%02d_%d", station, side));
                 int group = station * MANE_SIDES + side;
@@ -245,6 +246,44 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     PartPose.offset(x, -4.25F, -5.3F));
         }
 
+        // Raised nasal crest follows the bridge of the elongated muzzle.
+        head.addOrReplaceChild("nasal_crest", CubeListBuilder.create()
+                .texOffs(68, 96)
+                .addBox(-0.78F, -0.30F, -19.0F, 1.56F, 0.58F, 12.0F,
+                        new CubeDeformation(0.10F)),
+                PartPose.offset(0.0F, -1.22F, 0.0F));
+
+        // Paired maxillary ridges make the sides of the muzzle less box-like.
+        head.addOrReplaceChild("left_maxilla", CubeListBuilder.create()
+                .texOffs(88, 88)
+                .addBox(-0.22F, -0.26F, -5.8F, 0.48F, 0.72F, 10.8F,
+                        new CubeDeformation(0.10F)),
+                PartPose.offset(-1.12F, 0.0F, -13.1F));
+        head.addOrReplaceChild("right_maxilla", CubeListBuilder.create()
+                .texOffs(88, 88)
+                .addBox(-0.26F, -0.26F, -5.8F, 0.48F, 0.72F, 10.8F,
+                        new CubeDeformation(0.10F)),
+                PartPose.offset(1.12F, 0.0F, -13.1F));
+
+        // A broad but tapered premaxilla forms the blunt front of the horse skull.
+        head.addOrReplaceChild("nasal_tip", CubeListBuilder.create()
+                .texOffs(96, 100)
+                .addBox(-1.04F, -0.78F, -28.35F, 2.08F, 1.50F, 1.85F,
+                        new CubeDeformation(0.12F)),
+                PartPose.ZERO);
+
+        // Distinct cheek arches frame the hollow sockets without filling them.
+        head.addOrReplaceChild("left_zygomatic_arch", CubeListBuilder.create()
+                .texOffs(104, 72)
+                .addBox(-0.12F, -0.18F, -3.65F, 0.48F, 0.76F, 6.8F,
+                        new CubeDeformation(0.12F)),
+                PartPose.offset(-4.48F, 1.15F, -2.5F));
+        head.addOrReplaceChild("right_zygomatic_arch", CubeListBuilder.create()
+                .texOffs(104, 72)
+                .addBox(-0.36F, -0.18F, -3.65F, 0.48F, 0.76F, 6.8F,
+                        new CubeDeformation(0.12F)),
+                PartPose.offset(4.48F, 1.15F, -2.5F));
+
         // Two separate nasal openings.
         head.addOrReplaceChild("left_nostril", CubeListBuilder.create().texOffs(0, 48)
                 .addBox(-0.30F, -0.22F, -0.12F, 0.60F, 0.44F, 0.30F),
@@ -296,7 +335,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
             // Long, dark locks hang from both sides of the neck. Each station
             // follows its own neck joint, while the three locks fan out slightly.
-            if (i % 20 == 0) {
+            if (i % MANE_SPACING == 0) {
                 int station = i / 20;
                 for (int side = 0; side < MANE_SIDES; side++) {
                     float sideSign = side == 0 ? -1.0F : 1.0F;
@@ -306,8 +345,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                             PartPose.offset(sideSign * (width * 0.43F), 3.6F, 0.0F));
                     for (int lock = 0; lock < MANE_LOCKS; lock++) {
                         float spread = (lock - 1) * 0.82F;
-                        float length = 9.0F + lock * 1.7F + ((station + lock) % 3) * 0.8F;
-                        float thickness = lock == 1 ? 0.78F : 0.58F;
+                        float length = 52.0F + lock * 8.0F + ((station + lock) % 3) * 2.5F;
+                        float thickness = lock == 1 ? 0.92F : 0.66F;
                         maneRoot.addOrReplaceChild("lock_" + lock,
                                 CubeListBuilder.create().texOffs(84, 36)
                                         .addBox(-thickness / 2.0F, 0.0F, -0.22F,
