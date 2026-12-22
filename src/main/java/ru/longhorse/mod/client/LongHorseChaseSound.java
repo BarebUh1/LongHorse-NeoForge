@@ -57,6 +57,10 @@ public final class LongHorseChaseSound extends AbstractTickableSoundInstance {
         this.z = player.getZ();
     }
 
+    public void requestStop() {
+        this.fadingOut = true;
+    }
+
     public int getHorseId() {
         return horseId;
     }
