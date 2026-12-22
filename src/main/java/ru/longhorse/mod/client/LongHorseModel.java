@@ -38,6 +38,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private static final int MANE_PRIMARY_LOCKS = 5;
     private static final int MANE_SECONDARY_LOCKS = 3;
     private static final int MANE_LOCKS = MANE_PRIMARY_LOCKS + MANE_SECONDARY_LOCKS;
+    private final ModelPart[] maneRoots = new ModelPart[MANE_STATIONS * MANE_SIDES];
     private final ModelPart[][] maneLocks = new ModelPart[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
     private final ModelPart[][] maneTips = new ModelPart[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
     private final float[][] maneTipSwing = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
@@ -118,6 +119,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             for (int side = 0; side < MANE_SIDES; side++) {
                 ModelPart maneRootPart = anchor.getChild(String.format("mane_root_%02d_%d", station, side));
                 int group = station * MANE_SIDES + side;
+                maneRoots[group] = maneRootPart;
                 for (int lock = 0; lock < MANE_LOCKS; lock++) {
                     maneLocks[group][lock] = maneRootPart.getChild("lock_" + lock);
                     maneTips[group][lock] = maneLocks[group][lock].getChild("tip");
@@ -187,36 +189,18 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
      * Each turn is eased smoothly and has a unique width, direction and magnitude.
      * X/Z move the neck in 3D space; Y twists it around its long axis.
      */
+    /**
+     * A fixed, low-amplitude S-curve baseline. Individual creatures no longer
+     * choose random bend locations or directions along the neck.
+     */
     private static float randomNeckAngle(float progress, int seed, int axis) {
-        int count = 4 + Math.floorMod(hash(seed, 91, 37), 7);
-        float totalWeight = 0.0F;
-        for (int bend = 0; bend < count; bend++) {
-            totalWeight += 0.34F + random01(seed, bend, 20) * 1.82F;
-        }
-
-        float cumulative = 0.0F;
-        float angle = 0.0F;
-        for (int bend = 0; bend < count; bend++) {
-            float weight = 0.34F + random01(seed, bend, 20) * 1.82F;
-            float interval = 0.88F * weight / totalWeight;
-            float start = 0.025F + 0.88F * cumulative / totalWeight;
-            float span = interval * (0.50F + random01(seed, bend, 21) * 0.34F);
-            float rampIn = interval * (0.13F + random01(seed, bend, 22) * 0.12F);
-            float rampOut = interval * (0.13F + random01(seed, bend, 23) * 0.12F);
-            float hold = Math.max(0.0F, span - rampIn - rampOut);
-
-            float entering = smoothstep((progress - start) / rampIn);
-            float leaving = smoothstep((progress - (start + rampIn + hold)) / rampOut);
-            float pulse = entering - leaving;
-
-            float minDegrees = axis == 1 ? 8.0F : 18.0F;
-            float rangeDegrees = axis == 1 ? 42.0F : 92.0F;
-            float magnitude = minDegrees + random01(seed, bend, 30 + axis) * rangeDegrees;
-            float direction = random01(seed, bend, 40 + axis) < 0.5F ? -1.0F : 1.0F;
-            angle += direction * magnitude * ((float)Math.PI / 180.0F) * pulse;
-            cumulative += weight;
-        }
-        return angle;
+        float envelope = (float)Math.sin(Math.PI * progress);
+        float broadWave = (float)Math.sin(progress * Math.PI * 2.0F - 0.35F);
+        return switch (axis) {
+            case 0 -> broadWave * envelope * 0.018F;
+            case 1 -> (float)Math.sin(progress * Math.PI * 1.5F) * envelope * 0.012F;
+            default -> broadWave * envelope * 0.026F;
+        };
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -873,7 +857,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         // Enlarge the skull uniformly while preserving its existing UV layout.
         // Its pivot remains independent, so the neck will not inherit this scale.
         float phaseSkullScale = 1.32F + phaseBlend * 0.08F;
-        head.xScale = phaseSkullScale;
+        // Narrow the whole skull silhouette while keeping the muzzle integrated.
+        head.xScale = phaseSkullScale * 0.82F;
         head.yScale = phaseSkullScale;
         head.zScale = phaseSkullScale;
 
@@ -1006,8 +991,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float strongGustRainBoost = entity.level().isRaining() ? 1.18F : 1.0F;
         float skullGustNoise = smoothNoise(ageInTicks * 0.0017F, 21.3F,
                 seed ^ 0x510E527F);
-        float skullGust = smoothstep((skullGustNoise - 0.57F) / 0.38F)
-                * strongGustRainBoost;
+        float skullGust = 0.0F;
         float skullGustDirection = smoothNoise(ageInTicks * 0.0011F, 29.1F,
                 seed ^ 0x1F83D9AB);
 
@@ -1033,8 +1017,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             float stationWind = ambientWind * (0.55F + station / (float)(MANE_STATIONS - 1) * 0.8F);
             float gustFront = smoothNoise(ageInTicks * 0.0042F
                     - station * 0.105F, 8.1F, seed ^ 0x3C6EF372);
-            float strongGust = smoothstep((gustFront - 0.53F) / 0.39F)
-                    * strongGustRainBoost;
+            float strongGust = 0.0F;
             for (int side = 0; side < MANE_SIDES; side++) {
                 int group = station * MANE_SIDES + side;
                 float sideSign = side == 0 ? -1.0F : 1.0F;
@@ -1056,26 +1039,20 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
                     float rageWhip = chase * (float)Math.sin(ageInTicks * 0.42F
                             - station * 0.29F + row * 0.9F + phase) * (0.20F + row * 0.045F);
-                    float targetSwing = 0.10F + wave * 0.075F * tipLag
-                            + flight * (0.28F + row * 0.11F) * layerMotion
-                            + rush * (0.58F + row * 0.16F) * layerMotion
-                            + movement * (float)Math.sin(limbSwing * 0.7F
-                            - station * 0.22F + phase) * 0.10F
-                            + stationWind * windWave * tipLag * 0.85F * gustSensitivity
-                            + strongGust * (0.62F + row * 0.24F) * gustSensitivity
-                            + rageWhip;
+                    float targetSwing = 0.035F + wave * 0.028F * tipLag
+                            + flight * (0.08F + row * 0.035F) * layerMotion
+                            + rush * (0.10F + row * 0.04F) * layerMotion
+                            + movement * (float)Math.sin(limbSwing * 0.55F
+                            - station * 0.18F + phase) * 0.025F
+                            + stationWind * windWave * tipLag * 0.24F * gustSensitivity
+                            + rageWhip * 0.18F;
                     // Gravity keeps every neck lock hanging down. Wind and motion may
                     // sway the strands, but can never flip them upward or sideways.
                     targetSwing = clamp(targetSwing, -0.28F, 0.28F);
-                    float targetSide = sideSign * (0.08F + secondary * 0.055F * tipLag)
-                            + (float)Math.sin(ageInTicks * 0.13F + phase
-                            + station * 0.12F) * 0.045F
-                            + windDirection * stationWind * (0.75F + row * 0.22F)
-                            * gustSensitivity
-                            + strongGustDirection * strongGust * (0.48F + row * 0.20F)
-                            * gustSensitivity
-                            + chase * (float)Math.cos(ageInTicks * 0.36F
-                            - station * 0.24F + row * 1.1F) * 0.16F;
+                    float targetSide = sideSign * 0.025F + secondary * 0.012F
+                            + windDirection * stationWind * 0.12F * gustSensitivity
+                            + chase * (float)Math.cos(ageInTicks * 0.24F
+                            - station * 0.18F + row * 0.5F) * 0.025F;
 
                     targetSide = clamp(targetSide, -0.22F, 0.22F);
 
@@ -1100,8 +1077,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     }
 
                     ModelPart strand = maneLocks[group][lock];
-                    maneSwing[group][lock] = clamp(maneSwing[group][lock], -0.32F, 0.32F);
-                    maneSideSwing[group][lock] = clamp(maneSideSwing[group][lock], -0.25F, 0.25F);
+                    maneSwing[group][lock] = clamp(maneSwing[group][lock], -0.10F, 0.10F);
+                    maneSideSwing[group][lock] = clamp(maneSideSwing[group][lock], -0.055F, 0.055F);
                     strand.xRot = maneSwing[group][lock];
                     strand.zRot = maneSideSwing[group][lock];
                     strand.yRot = (float)Math.sin(ageInTicks * 0.09F * strandDelay
@@ -1109,11 +1086,10 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
                     // The tip has its own spring and also receives a smaller
                     // rotational impulse, so long ends whip after the roots.
-                    float tipTarget = 0.045F + wave * 0.11F * tipLag
-                            + flight * (0.18F + row * 0.08F) * layerMotion
-                            + rush * (0.30F + row * 0.12F) * layerMotion
-                            + stationWind * windWave * tipLag * 1.25F * gustSensitivity
-                            + strongGust * (0.38F + row * 0.18F) * gustSensitivity;
+                    float tipTarget = 0.02F + wave * 0.035F * tipLag
+                            + flight * (0.07F + row * 0.025F) * layerMotion
+                            + rush * (0.08F + row * 0.03F) * layerMotion
+                            + stationWind * windWave * tipLag * 0.32F * gustSensitivity;
                     float tipSideTarget = targetSide * (0.72F + row * 0.10F)
                             + strongGustDirection * strongGust * 0.30F * gustSensitivity;
                     tipTarget = clamp(tipTarget, -0.18F, 0.18F);
@@ -1136,8 +1112,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                         maneTipSideSwing[group][lock] += maneTipSideVelocity[group][lock] * maneDt;
                     }
                     ModelPart tip = maneTips[group][lock];
-                    maneTipSwing[group][lock] = clamp(maneTipSwing[group][lock], -0.22F, 0.22F);
-                    maneTipSideSwing[group][lock] = clamp(maneTipSideSwing[group][lock], -0.18F, 0.18F);
+                    maneTipSwing[group][lock] = clamp(maneTipSwing[group][lock], -0.075F, 0.075F);
+                    maneTipSideSwing[group][lock] = clamp(maneTipSideSwing[group][lock], -0.045F, 0.045F);
                     tip.xRot = maneTipSwing[group][lock];
                     tip.zRot = maneTipSideSwing[group][lock];
                     tip.yRot = (float)Math.sin(ageInTicks * 0.12F * strandDelay
@@ -1166,49 +1142,34 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
             // Smooth value-noise layers at different scales create slow,
             // medium and fine undulation. The movement term responds to walking.
-            float slowNoise = smoothNoise(progress * spatialScale,
-                    ageInTicks / timeScale * motionSpeed, seed);
-            float midNoise = smoothNoise(progress * spatialScale * 2.3F,
-                    ageInTicks / (timeScale * 0.62F) * motionSpeed, seed ^ 0x51ED270B);
-            float fineNoise = smoothNoise(progress * spatialScale * 4.2F,
-                    ageInTicks / (timeScale * 0.38F) * motionSpeed, seed ^ 0x2C1B3C6D);
-
+            float controlledWave = (float)Math.sin(time * 0.34F - progress * 3.2F);
+            float secondaryWave = (float)Math.sin(time * 0.19F - progress * 5.4F);
             float walkWave = movement
-                    * (float)Math.sin(limbSwing * 0.55F - progress * 8.0F) * 0.055F;
-            float flightWave = flight * (0.10F + 0.08F
-                    * (float)Math.sin(time * 1.7F - progress * 5.0F))
-                    + flightTransition * (float)Math.sin(time * 2.2F - progress * 7.0F) * 0.12F
-                    + rush * (0.12F + 0.08F * (float)Math.sin(time * 3.2F - progress * 8.0F));
+                    * (float)Math.sin(limbSwing * 0.55F - progress * 8.0F) * 0.035F;
+            float flightWave = flight * (0.055F + 0.035F
+                    * (float)Math.sin(time * 1.2F - progress * 3.8F))
+                    + flightTransition * (float)Math.sin(time * 1.4F - progress * 5.0F) * 0.045F
+                    + rush * 0.055F;
             float attackWave = attack * attackNeckWave(attackType, progress,
                     anticipation, impact, recovery);
-            float chaseWave = chase * (float)Math.sin(time * 2.4F - progress * 8.5F)
-                    * (1.0F - progress * 0.72F) * 0.095F;
-            // A soft travelling expansion runs from the skull down the upper neck.
-            // It is stronger near the head and fades naturally along the long spine.
+            float chaseWave = chase * (float)Math.sin(time * 1.4F - progress * 6.0F)
+                    * (1.0F - progress * 0.72F) * 0.028F;
             float breathingMask = (1.0F - smoothstep((progress - 0.02F) / 0.42F));
-            float breathing = breath * breathingMask * 0.052F
-                    + breathPulse * breathingMask * 0.018F
-                    + deepExhale * breathingMask * 0.045F;
-
-            float rageSnap = chase * (float)Math.sin(ageInTicks * 0.105F + progress * 18.0F
-                    + personality * 4.0F) * (0.10F + progress * 0.12F);
-            float rageSway = chase * (float)Math.sin(ageInTicks * 0.073F - progress * 13.0F
-                    + personality * 2.5F) * 0.085F;
+            float breathing = breath * breathingMask * 0.025F
+                    + breathPulse * breathingMask * 0.010F
+                    + deepExhale * breathingMask * 0.020F;
             float targetZ = randomNeckAngle(progress, seed, 2)
-                    + waveMask * (slowNoise * (0.17F + chase * 0.12F)
-                    + midNoise * (0.065F + chase * 0.09F)
-                    + fineNoise * (0.022F + chase * 0.045F) + breathing + walkWave
-                    + flightWave + attackWave + chaseWave + rageSnap);
+                    + waveMask * (controlledWave * 0.018F + secondaryWave * 0.008F
+                    + breathing + walkWave * 0.25F + flightWave * 0.24F
+                    + attackWave + chaseWave);
             float targetX = randomNeckAngle(progress, seed, 0)
-                    + waveMask * (smoothNoise(progress * spatialScale * 0.9F,
-                    ageInTicks / (timeScale * 0.78F), seed ^ 0x13579BDF) * 0.15F
-                    + (float)Math.sin(time * (0.25F + chase * 1.4F) - progress * 5.2F) * (0.035F + chase * 0.055F)
-                    + rageSway + walkWave * 0.55F - flight * 0.13F - rush * 0.20F
-                    + flightTransition * (float)Math.sin(time * 1.8F - progress * 4.0F) * 0.10F);
+                    + waveMask * (secondaryWave * 0.010F + walkWave * 0.16F
+                    - flight * 0.040F - rush * 0.045F
+                    + flightTransition * controlledWave * 0.018F);
             float targetY = randomNeckAngle(progress, seed, 1)
-                     + waveMask * smoothNoise(progress * spatialScale * 1.1F,
-                    ageInTicks / (timeScale * 0.69F), seed ^ 0x2468ACE0) * (0.12F + chase * 0.10F)
-                    + chase * (float)Math.sin(ageInTicks * 0.091F + progress * 15.0F) * 0.075F;
+                    + waveMask * (controlledWave * 0.010F
+                    + chase * secondaryWave * 0.010F);
+
 
             // In flight the chain streamlines into a long, mostly extended arc.
             // Keep 38% of its natural bends, rather than locking every joint
@@ -1497,7 +1458,43 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             }
         }
         applyNeckObstacleAvoidance(entity, neckInertia);
+        alignManeWithGravity();
+        alignSkullForelockWithGravity();
         neckInertia.initialized = true;
+    }
+
+    /**
+     * Counter-rotates every mane root against its complete parent neck chain,
+     * so its local down-axis stays aligned with world gravity as the neck bends.
+     */
+    private void alignManeWithGravity() {
+        Quaternionf chain = new Quaternionf()
+                .rotateZ(neckRoot.zRot).rotateY(neckRoot.yRot).rotateX(neckRoot.xRot);
+        int group = 0;
+        for (int i = 0; i < SEGMENTS; i++) {
+            chain.rotateZ(neck[i].zRot).rotateY(neck[i].yRot).rotateX(neck[i].xRot);
+            if (i % MANE_SPACING == 0 || i == SEGMENTS - 1) {
+                Vector3f localDown = new Vector3f(0.0F, 1.0F, 0.0F);
+                new Quaternionf(chain).invert().transform(localDown);
+                localDown.normalize();
+                ModelPart root = maneRoots[group++];
+                root.xRot = (float)Math.asin(clamp(localDown.z, -1.0F, 1.0F));
+                root.yRot = 0.0F;
+                root.zRot = (float)Math.atan2(-localDown.x, localDown.y);
+            }
+        }
+    }
+
+    /** The four skull forelocks also hang down instead of following head pitch. */
+    private void alignSkullForelockWithGravity() {
+        Quaternionf parent = new Quaternionf()
+                .rotateZ(head.zRot).rotateY(head.yRot).rotateX(head.xRot);
+        Vector3f localDown = new Vector3f(0.0F, 1.0F, 0.0F);
+        parent.invert().transform(localDown);
+        localDown.normalize();
+        skullManeRoot.xRot = (float)Math.asin(clamp(localDown.z, -1.0F, 1.0F));
+        skullManeRoot.yRot = 0.0F;
+        skullManeRoot.zRot = (float)Math.atan2(-localDown.x, localDown.y);
     }
 
     /**
