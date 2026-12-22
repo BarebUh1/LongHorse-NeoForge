@@ -656,7 +656,13 @@ public class LongHorseEntity extends PathfinderMob {
             victim.setYRot(grabbedTargetOriginalYaw + (float)Math.sin(windup * Math.PI) * 8.0F);
             victim.setXRot(grabbedTargetOriginalPitch - (float)(eased * 12.0D));
             victim.hurtMarked = true;
-            if (elapsed == 0) playSound(SoundEvents.PHANTOM_BITE, 1.6F, 0.42F);
+            if (elapsed == 0) {
+                playSound(SoundEvents.WARDEN_ROAR, 1.8F, 0.48F);
+                if (level() instanceof ServerLevel serverLevel) {
+                    serverLevel.sendParticles(ParticleTypes.SONIC_BOOM,
+                            getX(), getY() + 1.6D, getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
+                }
+            }
             return;
         }
         elapsed -= 14;
@@ -679,6 +685,9 @@ public class LongHorseEntity extends PathfinderMob {
         victim.fallDistance = 0.0F;
         victim.setOnGround(false);
 
+        // Keep the victim inside the visual coil with a clearance derived from
+        // its real hitbox, rather than forcing every entity into a player-sized loop.
+        double coilRadius = Math.max(0.78D, victim.getBbWidth() * 0.5D + 0.48D);
         double angle = elapsed * 0.58D;
         double radius;
         double y;
@@ -687,7 +696,7 @@ public class LongHorseEntity extends PathfinderMob {
         if (elapsed < 24) {
             // Reach: the distal neck darts past the target and hooks around it.
             double reach = elapsed / 23.0D;
-            radius = 1.18D - reach * 0.30D;
+            radius = coilRadius + 0.30D - reach * 0.12D;
             offsetX = Math.cos(angle) * radius;
             offsetZ = Math.sin(angle) * radius;
             y = baseY + 0.15D + Math.sin(reach * Math.PI) * 0.24D;
@@ -695,7 +704,7 @@ public class LongHorseEntity extends PathfinderMob {
             // Wrap: the last part of the neck makes several tightening turns.
             double wrap = Mth.clamp((elapsed - 24) / 39.0D, 0.0D, 1.0D);
             double eased = wrap * wrap * (3.0D - 2.0D * wrap);
-            radius = 0.96D - eased * 0.58D;
+            radius = coilRadius + 0.16D - eased * 0.24D;
             offsetX = Math.cos(angle) * radius;
             offsetZ = Math.sin(angle) * radius;
             y = baseY + 0.18D + Math.sin(angle * 1.15D) * 0.16D;
@@ -703,14 +712,14 @@ public class LongHorseEntity extends PathfinderMob {
             // Lift: a slow, weighty spiral carries the captive up to 100 blocks.
             double lift = Mth.clamp((elapsed - 64) / 100.0D, 0.0D, 1.0D);
             double eased = lift * lift * (3.0D - 2.0D * lift);
-            radius = 0.38D - eased * 0.16D;
+            radius = coilRadius * 0.86D - eased * 0.10D;
             offsetX = Math.cos(angle * 0.72D) * radius;
             offsetZ = Math.sin(angle * 0.72D) * radius;
             y = baseY + (topY - baseY) * eased + Math.sin(angle * 0.72D) * 0.16D;
         } else if (elapsed < 178) {
             // Hold at full extension while the coil tightens before the throw.
             double tighten = Mth.clamp((elapsed - 164) / 13.0D, 0.0D, 1.0D);
-            radius = 0.30D - tighten * 0.18D;
+            radius = coilRadius * 0.76D - tighten * 0.08D;
             offsetX = Math.cos(angle * 0.55D) * radius;
             offsetZ = Math.sin(angle * 0.55D) * radius;
             y = topY + Math.sin(elapsed * 0.32D) * 0.12D + Math.sin(tighten * Math.PI) * 0.34D;
@@ -718,7 +727,7 @@ public class LongHorseEntity extends PathfinderMob {
             // Slam: acceleration increases through the fall for a heavy impact.
             double fall = Mth.clamp((elapsed - 178) / 22.0D, 0.0D, 1.0D);
             double acceleratedFall = fall * fall;
-            radius = 0.17D * (1.0D - fall);
+            radius = coilRadius * 0.62D * (1.0D - fall);
             offsetX = Math.cos(angle) * radius;
             offsetZ = Math.sin(angle) * radius;
             y = groundY + (topY - groundY) * (1.0D - acceleratedFall);
@@ -846,6 +855,26 @@ public class LongHorseEntity extends PathfinderMob {
                 x, y + 0.14D, z, 28, 0.72D, 0.10D, 0.72D, 0.12D);
         serverLevel.sendParticles(ParticleTypes.POOF,
                 x, y + 0.18D, z, 18, 0.60D, 0.22D, 0.60D, 0.10D);
+        // Expanding ground ring and branching fracture traces sell the impact
+        // without changing or destroying the player's world blocks.
+        DustParticleOptions fractureDust = new DustParticleOptions(
+                new Vector3f(0.20F, 0.16F, 0.13F), 1.45F);
+        for (int ray = 0; ray < 12; ray++) {
+            double angle = ray * (Math.PI * 2.0D / 12.0D);
+            double dx = Math.cos(angle);
+            double dz = Math.sin(angle);
+            for (int segment = 1; segment <= 5; segment++) {
+                double distance = segment * 0.48D;
+                double jitter = Math.sin(ray * 7.1D + segment * 2.3D) * 0.12D;
+                serverLevel.sendParticles(fractureDust,
+                        x + dx * distance + jitter,
+                        y + 0.035D,
+                        z + dz * distance - jitter,
+                        2, 0.035D, 0.012D, 0.035D, 0.0D);
+            }
+        }
+        serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK,
+                x, y + 0.25D, z, 10, 1.1D, 0.02D, 1.1D, 0.0D);
         if (!groundState.isAir()) {
             BlockParticleOption debris = new BlockParticleOption(ParticleTypes.BLOCK, groundState);
             serverLevel.sendParticles(debris,
