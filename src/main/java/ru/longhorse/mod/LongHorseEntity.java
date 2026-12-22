@@ -299,15 +299,15 @@ public class LongHorseEntity extends PathfinderMob {
             int roll = random.nextInt(100);
             boolean huntingPlayer = getTarget() instanceof Player && isAggressive();
             int next = huntingPlayer
-                    ? (roll < 48 ? 9 : roll < 69 ? 10 : roll < 86 ? 11 : 12)
-                    : (roll < 44 ? 1 + random.nextInt(8)
-                        : roll < 65 ? 9 : roll < 80 ? 10 : roll < 91 ? 11 : 12);
+                    ? (roll < 42 ? 9 : roll < 62 ? 10 : roll < 78 ? 11 : roll < 90 ? 12 : 13)
+                    : (roll < 40 ? 1 + random.nextInt(8)
+                        : roll < 60 ? 9 : roll < 74 ? 10 : roll < 86 ? 11 : roll < 94 ? 12 : 13);
             if (next == getAttackType()) next = next >= 11 ? 1 : next + 1;
             entityData.set(ATTACK_TYPE, next);
             entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_LENGTH);
-            boolean grabsTarget = next == 10 || next == 11 || next == 12;
+            boolean grabsTarget = next >= 10 && next <= 13;
             entityData.set(GRABBED_TARGET_ID, grabsTarget ? target.getId() : -1);
-            if (next == 12) grabbedTargetHadNoGravity = livingTarget.isNoGravity();
+            if (grabsTarget) grabbedTargetHadNoGravity = livingTarget.isNoGravity();
         }
         return hit;
     }
@@ -393,9 +393,51 @@ public class LongHorseEntity extends PathfinderMob {
                 SoundSource.HOSTILE, 1.25F, 0.62F);
     }
 
+    /**
+     * The lower neck remains planted in broad ground-level bends while the
+     * upper chain follows the skull, winds around the victim and raises them
+     * gradually. The player is released gently after the coil reaches full height.
+     */
+    private void applySegmentedNeckCapture(LivingEntity victim, int elapsed) {
+        Vec3 facing = getLookAngle();
+        Vec3 forward = new Vec3(facing.x, 0.0D, facing.z);
+        if (forward.lengthSqr() < 1.0E-4D) forward = new Vec3(0.0D, 0.0D, 1.0D);
+        forward = forward.normalize();
+        Vec3 right = new Vec3(-forward.z, 0.0D, forward.x);
+        double centerX = getX() + forward.x * 1.35D;
+        double centerZ = getZ() + forward.z * 1.35D;
+        double liftProgress = Mth.clamp(elapsed / 37.0D, 0.0D, 1.0D);
+        double lift = 0.35D + liftProgress * 3.15D;
+        double turns = elapsed * 0.19D;
+        double radius = 0.78D - liftProgress * 0.20D;
+
+        victim.setNoGravity(true);
+        victim.setDeltaMovement(Vec3.ZERO);
+        victim.fallDistance = 0.0F;
+
+        if (elapsed < 39) {
+            double sway = Math.sin(turns) * radius;
+            double depth = Math.cos(turns) * 0.22D;
+            victim.setPos(centerX + right.x * sway + forward.x * depth,
+                    getY() + lift, centerZ + right.z * sway + forward.z * depth);
+            victim.setOnGround(false);
+            victim.hurtMarked = true;
+            if (elapsed % 8 == 0 && level() instanceof ServerLevel serverLevel) {
+                serverLevel.sendParticles(ParticleTypes.POOF,
+                        centerX, getY() + lift, centerZ, 3, 0.22D, 0.22D, 0.22D, 0.015D);
+            }
+        } else {
+            victim.setNoGravity(grabbedTargetHadNoGravity);
+            victim.setOnGround(false);
+            victim.setDeltaMovement(forward.scale(0.12D).add(0.0D, 0.04D, 0.0D));
+            victim.hurtMarked = true;
+            entityData.set(GRABBED_TARGET_ID, -1);
+        }
+    }
+
     private void applySpecialAttackMotion() {
         int type = getAttackType();
-        if (type != 10 && type != 11 && type != 12) return;
+        if (type < 10 || type > 13) return;
         Entity target = level().getEntity(entityData.get(GRABBED_TARGET_ID));
         if (!(target instanceof LivingEntity living)) {
             entityData.set(GRABBED_TARGET_ID, -1);
@@ -410,6 +452,10 @@ public class LongHorseEntity extends PathfinderMob {
         int elapsed = ATTACK_ANIMATION_LENGTH - getAttackTicks();
         if (type == 12) {
             applyNeckWrapSlam(living, elapsed);
+            return;
+        }
+        if (type == 13) {
+            applySegmentedNeckCapture(living, elapsed);
             return;
         }
         Vec3 forward = getLookAngle();
