@@ -181,49 +181,45 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         PartDefinition headAxis = root.addOrReplaceChild("head_axis",
                 CubeListBuilder.create(), PartPose.offset(0.0F, 10.0F, 0.0F));
 
-        // Rounded braincase built from overlapping beveled volumes for a softer silhouette.
+        // Rebuilt equine skull: broad cranial vault, tapered facial wedge,
+        // separated cheek plates and a long, narrow jawless muzzle.
         PartDefinition head = headAxis.addOrReplaceChild("head", CubeListBuilder.create()
                 .texOffs(0, 18)
-                .addBox(-3.85F, -3.85F, -4.7F, 7.7F, 7.5F, 8.5F,
-                        new CubeDeformation(0.52F))
+                .addBox(-4.25F, -4.10F, -5.65F, 8.5F, 8.1F, 10.4F,
+                        new CubeDeformation(0.34F))
                 .texOffs(0, 48)
-                .addBox(-3.20F, -4.30F, -3.90F, 6.4F, 1.5F, 6.5F,
-                        new CubeDeformation(0.35F))
+                .addBox(-3.75F, -4.62F, -4.75F, 7.5F, 1.15F, 8.1F,
+                        new CubeDeformation(0.22F))
                 .texOffs(20, 48)
-                .addBox(-3.35F, 2.35F, -3.65F, 6.7F, 1.35F, 6.0F,
-                        new CubeDeformation(0.24F))
-                // Forehead and nasal bridge, tapered in successive stages.
-                .texOffs(34, 18)
-                .addBox(-2.25F, -1.60F, -10.0F, 4.5F, 3.2F, 7.2F,
-                        new CubeDeformation(0.25F))
-                .texOffs(68, 18)
-                .addBox(-1.95F, -1.35F, -15.0F, 3.9F, 2.7F, 6.0F,
+                .addBox(-3.55F, 3.20F, -4.55F, 7.1F, 1.20F, 7.7F,
                         new CubeDeformation(0.18F))
+                .texOffs(34, 18)
+                .addBox(-2.75F, -2.05F, -12.8F, 5.5F, 3.65F, 8.8F,
+                        new CubeDeformation(0.20F))
+                .texOffs(68, 18)
+                .addBox(-2.10F, -1.55F, -20.0F, 4.2F, 2.75F, 9.2F,
+                        new CubeDeformation(0.12F))
                 .texOffs(0, 60)
-                .addBox(-1.62F, -1.12F, -18.9F, 3.24F, 2.25F, 4.8F,
-                        new CubeDeformation(0.14F))
-                .texOffs(36, 60)
-                .addBox(-1.30F, -0.92F, -22.0F, 2.6F, 1.85F, 3.8F,
-                        new CubeDeformation(0.10F))
-                .texOffs(20, 36)
-                .addBox(-0.96F, -0.70F, -27.5F, 1.92F, 1.48F, 36.0F,
+                .addBox(-1.62F, -1.08F, -29.0F, 3.24F, 2.12F, 12.0F,
                         new CubeDeformation(0.08F))
-                .texOffs(20, 36)
-                .addBox(-1.10F, -2.05F, -14.3F, 2.2F, 0.75F, 9.7F,
+                .texOffs(36, 60)
+                .addBox(-1.18F, -0.82F, -42.0F, 2.36F, 1.64F, 19.0F,
                         new CubeDeformation(0.06F))
-                // Cheekbones and sculpted brow arches.
+                .texOffs(20, 36)
+                .addBox(-0.82F, -0.62F, -61.5F, 1.64F, 1.24F, 17.0F,
+                        new CubeDeformation(0.04F))
                 .texOffs(40, 36)
-                .addBox(-4.85F, -0.45F, -5.0F, 1.9F, 3.1F, 7.1F,
-                        new CubeDeformation(0.34F))
+                .addBox(-5.05F, -0.30F, -5.2F, 2.0F, 3.45F, 7.7F,
+                        new CubeDeformation(0.22F))
                 .texOffs(40, 36)
-                .addBox(2.95F, -0.45F, -5.0F, 1.9F, 3.1F, 7.1F,
-                        new CubeDeformation(0.34F))
+                .addBox(3.05F, -0.30F, -5.2F, 2.0F, 3.45F, 7.7F,
+                        new CubeDeformation(0.22F))
                 .texOffs(20, 48)
-                .addBox(-4.55F, -4.55F, -4.6F, 2.15F, 1.65F, 7.3F,
-                        new CubeDeformation(0.26F))
+                .addBox(-4.72F, -4.68F, -5.0F, 2.35F, 1.72F, 7.8F,
+                        new CubeDeformation(0.16F))
                 .texOffs(20, 48)
-                .addBox(2.40F, -4.55F, -4.6F, 2.15F, 1.65F, 7.3F,
-                        new CubeDeformation(0.26F)),
+                .addBox(2.37F, -4.68F, -5.0F, 2.35F, 1.72F, 7.8F,
+                        new CubeDeformation(0.16F)),
                 PartPose.ZERO);
 
         // Empty orbital cavities: dark inset surfaces, no eyeballs or corneas.
@@ -305,6 +301,39 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 .addBox(-0.36F, -0.18F, -3.65F, 0.48F, 0.76F, 6.8F,
                         new CubeDeformation(0.12F)),
                 PartPose.offset(4.48F, 1.15F, -2.5F));
+
+        // New cranial anatomy: raised sagittal crest, occipital plate,
+        // split nasal rails and angular premaxillae. Eye sockets stay hollow.
+        head.addOrReplaceChild("sagittal_crest", CubeListBuilder.create()
+                .texOffs(72, 72)
+                .addBox(-0.72F, -0.48F, -5.4F, 1.44F, 0.92F, 8.6F,
+                        new CubeDeformation(0.16F)),
+                PartPose.offset(0.0F, -4.05F, -0.10F));
+        head.addOrReplaceChild("occipital_plate", CubeListBuilder.create()
+                .texOffs(72, 82)
+                .addBox(-3.0F, -0.42F, -0.40F, 6.0F, 0.84F, 3.1F,
+                        new CubeDeformation(0.18F)),
+                PartPose.offset(0.0F, 0.10F, 4.20F));
+        head.addOrReplaceChild("left_nasal_rail", CubeListBuilder.create()
+                .texOffs(104, 72)
+                .addBox(-0.18F, -0.42F, -0.35F, 0.52F, 0.84F, 35.0F,
+                        new CubeDeformation(0.08F)),
+                PartPose.offset(-1.28F, -1.05F, -24.0F));
+        head.addOrReplaceChild("right_nasal_rail", CubeListBuilder.create()
+                .texOffs(104, 72)
+                .addBox(-0.34F, -0.42F, -0.35F, 0.52F, 0.84F, 35.0F,
+                        new CubeDeformation(0.08F)),
+                PartPose.offset(1.28F, -1.05F, -24.0F));
+        head.addOrReplaceChild("left_premaxilla", CubeListBuilder.create()
+                .texOffs(88, 88)
+                .addBox(-0.22F, -0.30F, -0.4F, 0.48F, 0.70F, 8.0F,
+                        new CubeDeformation(0.08F)),
+                PartPose.offset(-1.05F, 0.55F, -56.0F));
+        head.addOrReplaceChild("right_premaxilla", CubeListBuilder.create()
+                .texOffs(88, 88)
+                .addBox(-0.26F, -0.30F, -0.4F, 0.48F, 0.70F, 8.0F,
+                        new CubeDeformation(0.08F)),
+                PartPose.offset(1.05F, 0.55F, -56.0F));
 
         // Two separate nasal openings.
         head.addOrReplaceChild("left_nostril", CubeListBuilder.create().texOffs(0, 48)
