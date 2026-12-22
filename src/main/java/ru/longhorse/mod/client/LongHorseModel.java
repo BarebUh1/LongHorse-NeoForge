@@ -299,18 +299,18 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         // The muzzle is extended forward to roughly three times its former length.
         // A narrow raised crest and paired maxillae keep the silhouette skeletal.
         head.addOrReplaceChild("nasal_crest", CubeListBuilder.create()
-                .texOffs(68, 96)
+                .texOffs(68, 52)
                 .addBox(-1.18F, -0.30F, -22.0F, 2.36F, 0.58F, 36.0F,
                         new CubeDeformation(0.10F)),
                 PartPose.offset(0.0F, -1.22F, 0.0F));
 
         head.addOrReplaceChild("left_maxilla", CubeListBuilder.create()
-                .texOffs(88, 88)
+                .texOffs(0, 60)
                 .addBox(-0.31F, -0.26F, -5.8F, 0.62F, 0.72F, 32.4F,
                         new CubeDeformation(0.10F)),
                 PartPose.offset(-1.48F, 0.0F, -13.1F));
         head.addOrReplaceChild("right_maxilla", CubeListBuilder.create()
-                .texOffs(88, 88)
+                .texOffs(0, 60)
                 .addBox(-0.31F, -0.26F, -5.8F, 0.62F, 0.72F, 32.4F,
                         new CubeDeformation(0.10F)),
                 PartPose.offset(1.48F, 0.0F, -13.1F));
@@ -324,12 +324,12 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
         // Distinct cheek arches frame the hollow sockets without filling them.
         head.addOrReplaceChild("left_zygomatic_arch", CubeListBuilder.create()
-                .texOffs(104, 72)
+                .texOffs(96, 72)
                 .addBox(-0.12F, -0.18F, -3.65F, 0.48F, 0.76F, 6.8F,
                         new CubeDeformation(0.12F)),
                 PartPose.offset(-4.48F, 1.15F, -2.5F));
         head.addOrReplaceChild("right_zygomatic_arch", CubeListBuilder.create()
-                .texOffs(104, 72)
+                .texOffs(96, 72)
                 .addBox(-0.36F, -0.18F, -3.65F, 0.48F, 0.76F, 6.8F,
                         new CubeDeformation(0.12F)),
                 PartPose.offset(4.48F, 1.15F, -2.5F));
@@ -347,12 +347,12 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                         new CubeDeformation(0.18F)),
                 PartPose.offset(0.0F, 0.10F, 4.20F));
         head.addOrReplaceChild("left_nasal_rail", CubeListBuilder.create()
-                .texOffs(104, 72)
+                .texOffs(36, 60)
                 .addBox(-0.18F, -0.42F, -0.35F, 0.52F, 0.84F, 35.0F,
                         new CubeDeformation(0.08F)),
                 PartPose.offset(-1.28F, -1.05F, -24.0F));
         head.addOrReplaceChild("right_nasal_rail", CubeListBuilder.create()
-                .texOffs(104, 72)
+                .texOffs(36, 60)
                 .addBox(-0.34F, -0.42F, -0.35F, 0.52F, 0.84F, 35.0F,
                         new CubeDeformation(0.08F)),
                 PartPose.offset(1.28F, -1.05F, -24.0F));
@@ -837,8 +837,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 + chase * (float)Math.sin(time * 1.35F + personality) * 0.34F;
         headAxis.z = (float)Math.cos(time * 0.14F + personality * 3.0F) * 0.28F
                 - chase * (1.35F + (float)Math.sin(time * 1.75F + personality) * 0.48F);
-        // Rotate the skull so the elongated muzzle follows the rising neck axis.
-        headAxis.xRot = (float)(-Math.PI * 0.5D);
+        // Keep the skull's long muzzle aligned horizontally with the flight direction.
+        // The previous quarter-turn pointed the muzzle upward and hid most of its face.
+        headAxis.xRot = 0.0F;
         head.x = 0.0F;
         head.y = 0.0F;
         head.z = 0.0F;
@@ -853,10 +854,15 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                         * (0.045F + chase * 0.13F);
         // The parent pivot already aligns the skull with the neck. These
         // child rotations remain local, so the skull can still turn freely.
-        head.xRot = headPitch * ((float)Math.PI / 180.0F) * 0.62F
+        float naturalHeadPitch = headPitch * ((float)Math.PI / 180.0F) * 0.62F
                 + (float)Math.sin(time * 0.29F + personality * 8.0F) * 0.07F
-                - pet * 0.12F + deepExhale * 0.16F - flight * 0.24F - rush * 0.32F
+                - pet * 0.12F + deepExhale * 0.16F
                 + chase * (float)Math.sin(time * 2.15F) * 0.035F;
+        // During flight, do not inherit the entity's upward climb pitch: keep
+        // the muzzle almost level, allowing only a tiny downward correction.
+        float flightHeadPitch = clamp(headPitch * ((float)Math.PI / 180.0F) * 0.10F,
+                0.0F, 0.035F);
+        head.xRot = lerp(naturalHeadPitch, flightHeadPitch, smoothstep(flight));
         head.yRot += deepExhale * 0.075F
                 + attack * attackYaw(attackType, anticipation, impact, recovery);
         head.zRot = (float)Math.sin(time * 0.23F + personality * 3.0F) * 0.045F
@@ -882,8 +888,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         // terminal neck section with the occipital bone without a right angle.
         neckRoot.setPos(headAxis.x, headAxis.y, headAxis.z + 7.0F);
         neckRoot.xRot = (float)Math.sin(time * 0.26F + personality * 4.0F) * 0.035F
-                + deepExhale * 0.055F - flight * 0.18F
-                - flightTransition * 0.12F - rush * 0.28F;
+                + deepExhale * 0.055F - flight * 1.42F
+                - flightTransition * 0.045F - rush * 0.025F;
         neckRoot.yRot = (float)Math.sin(time * 0.21F + personality * 2.0F) * 0.028F
                 + attack * attackYaw(attackType, anticipation, impact, recovery) * 0.42F;
         neckRoot.zRot = (float)Math.sin(time * 0.19F + personality * 3.0F) * 0.025F
@@ -1104,9 +1110,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     + midNoise * (0.065F + chase * 0.09F)
                     + fineNoise * (0.022F + chase * 0.045F) + breathing + walkWave
                     + flightWave + attackWave + chaseWave + rageSnap);
-            float skullApproachBlend = 1.0F - smoothstep(progress / 0.022F);
-            float targetX = lerp(randomNeckAngle(progress, seed, 0),
-                    -(float)Math.PI * 0.5F, skullApproachBlend)
+            float targetX = randomNeckAngle(progress, seed, 0)
                     + waveMask * (smoothNoise(progress * spatialScale * 0.9F,
                     ageInTicks / (timeScale * 0.78F), seed ^ 0x13579BDF) * 0.15F
                     + (float)Math.sin(time * (0.25F + chase * 1.4F) - progress * 5.2F) * (0.035F + chase * 0.055F)
@@ -1121,9 +1125,10 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             // Keep 38% of its natural bends, rather than locking every joint
             // into a perfectly straight line. The eased flight blend makes
             // take-off and landing transitions gradual.
-            float flightStraighten = smoothstep(flight) * 0.62F;
-            float streamlinedX = lerp(0.0F, -(float)Math.PI * 0.5F, skullApproachBlend);
-            targetX = lerp(targetX, streamlinedX, flightStraighten);
+            float flightStraighten = smoothstep(flight) * 0.80F;
+            // Joint angles settle close to neutral while the whole neck pivots
+            // backward into a near-horizontal flight silhouette.
+            targetX = lerp(targetX, 0.0F, flightStraighten);
             targetY = lerp(targetY, 0.0F, flightStraighten);
             targetZ = lerp(targetZ, 0.0F, flightStraighten);
 
