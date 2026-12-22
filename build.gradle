@@ -93,12 +93,12 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
                         double patina = Math.min(19.0D, edge * 92.0D)
                         double wash = Math.sin(nx * 11.0D + Math.sin(ny * 8.0D) * 2.2D)
                                 * Math.cos(ny * 9.0D - nx * 3.0D) * 5.5D
-                        double stain = random.nextDouble() < 0.032D ? -29.0D : 0.0D
-                        double pore = random.nextDouble() < 0.035D ? -12.0D : 0.0D
-                        r = 229.0D + grain * 3.0D + cloud * 0.5D + marble + wash + stain + pore - patina * 0.72D
-                        g = 218.0D + grain * 2.7D + cloud * 0.45D + marble * 0.78D + wash * 0.72D
+                        double stain = random.nextDouble() < 0.052D ? -43.0D : 0.0D
+                        double pore = random.nextDouble() < 0.052D ? -19.0D : 0.0D
+                        r = 207.0D + grain * 4.2D + cloud * 0.62D + marble * 1.18D + wash + stain + pore - patina * 0.92D
+                        g = 195.0D + grain * 3.8D + cloud * 0.55D + marble * 0.92D + wash * 0.72D
                                 + stain * 0.9D + pore - patina * 0.72D
-                        b = 190.0D + grain * 2.1D + cloud * 0.38D + marble * 0.52D + wash * 0.48D
+                        b = 166.0D + grain * 3.2D + cloud * 0.48D + marble * 0.72D + wash * 0.60D
                                 + stain * 0.78D + pore - patina * 0.68D
                     } else if (kind == 'mane') {
                         // Deep neutral-black hair: fine charcoal strands remain visible without brown sheen.
@@ -113,9 +113,9 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
                         b = 3.0D + grain * 0.9D + filament * 1.05D + clump + glint * 1.08D
                     } else if (kind == 'tooth') {
                         double enamel = Math.sin(ny * Math.PI) * 9.0D + cloud * 0.3D + grain * 1.5D
-                        r = 232.0D + enamel
-                        g = 218.0D + enamel * 0.9D
-                        b = 186.0D + enamel * 0.75D
+                        r = 211.0D + enamel
+                        g = 199.0D + enamel * 0.9D
+                        b = 172.0D + enamel * 0.75D
                     } else if (kind == 'socket' || kind == 'nostril') {
                         double dx = (nx - 0.5D) * 2.0D
                         double dy = (ny - 0.5D) * 2.0D
@@ -232,7 +232,7 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
             int cy = 76 * scale
             for (int ring = 0; ring < 5; ring++) {
                 int radius = (2 + ring * 2) * scale
-                graphics.setColor(new Color(65, 43, 29, 22 + ring * 8))
+                graphics.setColor(new Color(34, 29, 27, 42 + ring * 11))
                 graphics.setStroke(new BasicStroke((float)((1.0F + (4 - ring) * 0.38F) * scale),
                         BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND))
                 graphics.drawOval(cx - radius, cy - radius.intdiv(2), radius * 2, radius)
@@ -241,7 +241,7 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
                 int x = cx + (detail.nextInt(13) - 6) * scale
                 int y = cy + (detail.nextInt(9) - 4) * scale
                 int reach = (3 + detail.nextInt(8)) * scale
-                graphics.setColor(new Color(67, 43, 28, 95 + detail.nextInt(65)))
+                graphics.setColor(new Color(35, 27, 26, 125 + detail.nextInt(90)))
                 graphics.setStroke(new BasicStroke((float)(0.65F * scale),
                         BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND))
                 graphics.drawLine(x, y, x + (detail.nextInt(7) - 3) * scale, y + reach)
@@ -263,7 +263,7 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
                 int y = v * scale + 2 * scale + detail.nextInt(Math.max(1, (h - 4) * scale))
                 int length = (5 + detail.nextInt(25)) * scale
                 int bend = (detail.nextInt(13) - 6) * scale
-                graphics.setColor(new Color(93, 65, 41, 55 + detail.nextInt(105)))
+                graphics.setColor(new Color(43, 34, 32, 90 + detail.nextInt(135)))
                 graphics.drawLine(x, y, x + bend,
                         Math.min((v + h) * scale - 1, y + length))
                 if (detail.nextBoolean()) {
