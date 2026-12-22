@@ -311,7 +311,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         // Independent neck pivot: positioned behind the skull but parented to
         // the body root, so head rotation never carries the long neck with it.
         PartDefinition neckRoot = root.addOrReplaceChild(
-                "neck_root", CubeListBuilder.create(), PartPose.offset(0.0F, 10.0F, 4.55F));
+                "neck_root", CubeListBuilder.create(), PartPose.offset(0.0F, -3.0F, 0.0F));
         PartDefinition parent = neckRoot;
         for (int i = 0; i < SEGMENTS; i++) {
             float progress = i / (float)(SEGMENTS - 1);
@@ -336,7 +336,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             // Long, dark locks hang from both sides of the neck. Each station
             // follows its own neck joint, while the three locks fan out slightly.
             if (i % MANE_SPACING == 0) {
-                int station = i / 20;
+                int station = i / MANE_SPACING;
                 for (int side = 0; side < MANE_SIDES; side++) {
                     float sideSign = side == 0 ? -1.0F : 1.0F;
                     PartDefinition maneRoot = segment.addOrReplaceChild(
@@ -505,7 +505,11 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         head.yRot = netHeadYaw * ((float)Math.PI / 180.0F) * 0.82F
                 + (float)Math.sin(time * 0.37F + personality * 5.0F) * 0.11F
                 + smoothNoise(time * 0.10F, 2.0F, seed) * 0.08F;
-        head.xRot = headPitch * ((float)Math.PI / 180.0F) * 0.62F
+        // The neck chain leaves the skull downward along local -Y. Rotating
+        // the skull forward axis (-Z) by +90 degrees points its muzzle upward
+        // along +Y, producing a straight 180-degree neck-to-skull continuation.
+        head.xRot = ((float)Math.PI * 0.5F)
+                + headPitch * ((float)Math.PI / 180.0F) * 0.62F
                 + (float)Math.sin(time * 0.29F + personality * 8.0F) * 0.07F
                 - pet * 0.12F + deepExhale * 0.16F - flight * 0.24F - rush * 0.32F;
         head.yRot += deepExhale * 0.075F
@@ -515,9 +519,11 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         head.xRot += attack * attackPitch(attackType, anticipation, impact, recovery);
         // The jaw and muzzle subtly open on each forceful exhale.
 
-        // Follow only the skull's translation (idle bob), never its rotation.
-        // This keeps the neck attached visually while the skull can turn freely.
-        neckRoot.setPos(head.x, head.y, head.z + 4.55F);
+        // The last neck segment meets the back of the skull. The skull's
+        // 90-degree base pitch rotates its rear edge onto the neck axis.
+        // Keep the neck pivot 13 units below the skull pivot to overlap the
+        // terminal neck section with the occipital bone without a right angle.
+        neckRoot.setPos(head.x, head.y - 13.0F, head.z);
         neckRoot.xRot = (float)Math.sin(time * 0.26F + personality * 4.0F) * 0.035F
                 + deepExhale * 0.055F - flight * 0.18F
                 - flightTransition * 0.12F - rush * 0.28F;
