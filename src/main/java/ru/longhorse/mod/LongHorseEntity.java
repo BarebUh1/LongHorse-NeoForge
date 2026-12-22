@@ -28,12 +28,15 @@ import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.DustParticleOptions;
 import org.joml.Vector3f;
 import net.minecraft.util.Mth;
+import java.util.HashSet;
+import java.util.Set;
 
 public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Boolean> FOLLOWING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
@@ -49,6 +52,7 @@ public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> THREAT_TARGET_ID = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> RAGE_BLEND = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> BONE_REPAIRING = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> SECOND_PHASE = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.BOOLEAN);
     private static final int ATTACK_ANIMATION_LENGTH = 48;
     private static final int FAR_END_SLAM_DURATION = 254;
     private int threatMessageCooldown = 0;
@@ -73,6 +77,10 @@ public class LongHorseEntity extends PathfinderMob {
     private double grabbedTargetLiftBaseY;
     private double grabbedTargetSlamHeight;
     private boolean farEndSlamImpacted;
+    private double tailWhipCenterX;
+    private double tailWhipCenterY;
+    private double tailWhipCenterZ;
+    private final Set<Integer> tailWhipHitIds = new HashSet<>();
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -85,6 +93,10 @@ public class LongHorseEntity extends PathfinderMob {
 
     public boolean isBoneRepairing() {
         return entityData.get(BONE_REPAIRING);
+    }
+
+    public boolean isSecondPhase() {
+        return entityData.get(SECOND_PHASE);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -116,6 +128,7 @@ public class LongHorseEntity extends PathfinderMob {
         builder.define(THREAT_TARGET_ID, -1);
         builder.define(RAGE_BLEND, 0.0F);
         builder.define(BONE_REPAIRING, false);
+        builder.define(SECOND_PHASE, false);
     }
 
     @Override
@@ -284,6 +297,9 @@ public class LongHorseEntity extends PathfinderMob {
         // Bone restoration begins after a short quiet period. Health returns
         // in small increments, with a synchronized visual repair state.
         ticksSinceDamage++;
+        if (!isSecondPhase() && getHealth() <= getMaxHealth() * 0.25F) {
+            enterSecondPhase();
+        }
         boolean repairing = ticksSinceDamage >= 100 && getHealth() < getMaxHealth();
         entityData.set(BONE_REPAIRING, repairing);
         if (repairing && tickCount % 20 == 0) {
@@ -307,7 +323,8 @@ public class LongHorseEntity extends PathfinderMob {
                 setTarget(null);
                 entityData.set(THREAT_TARGET_ID, -1);
                 playSound(SoundEvents.WARDEN_ROAR, 2.8F, 0.62F);
-                getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(2.08D);
+                getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(isSecondPhase() ? 4.16D : 2.08D);
+                getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(isSecondPhase() ? 96.0D : 64.0D);
                 net.minecraft.network.chat.Component ended =
                         net.minecraft.network.chat.Component.literal(
                                 "§7[Long Horse] Ярость окончена. Существо успокоилось.");
@@ -342,7 +359,9 @@ public class LongHorseEntity extends PathfinderMob {
         if (isFlying() && getTarget() instanceof LivingEntity airTarget
                 && airTarget.isAlive() && getAttackTicks() == 0 && airAttackCooldown <= 0
                 && distanceToSqr(airTarget) <= 256.0D) {
-            int aerialType = random.nextInt(100) < 22 ? 18 : 15 + random.nextInt(3);
+            int aerialRoll = random.nextInt(100);
+            int aerialType = isSecondPhase() && aerialRoll < 24 ? 19
+                    : aerialRoll < (isSecondPhase() ? 64 : 22) ? 18 : 15 + random.nextInt(3);
             entityData.set(ATTACK_TYPE, aerialType);
             entityData.set(ATTACK_TICKS, attackDuration(aerialType));
             boolean aerialGrab = aerialType == 15 || aerialType == 17 || aerialType == 18;
@@ -355,7 +374,7 @@ public class LongHorseEntity extends PathfinderMob {
                 aerialOrbitCenterY = airTarget.getY();
                 aerialOrbitCenterZ = airTarget.getZ();
             }
-            airAttackCooldown = 150;
+            airAttackCooldown = isSecondPhase() ? 72 : 150;
             playSound(aerialType == 18 ? SoundEvents.WARDEN_ROAR
                     : aerialType == 16 ? SoundEvents.WARDEN_SONIC_BOOM : SoundEvents.PHANTOM_BITE,
                     aerialType == 16 ? 1.8F : 1.35F,
@@ -376,7 +395,8 @@ public class LongHorseEntity extends PathfinderMob {
 
         if (getTarget() == null && getThreatTargetId() >= 0) {
             entityData.set(THREAT_TARGET_ID, -1);
-            getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.38D);
+            getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(isSecondPhase() ? 4.16D : 2.08D);
+            getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(isSecondPhase() ? 96.0D : 64.0D);
         }
         if (getPetTicks() > 0) entityData.set(PET_TICKS, getPetTicks() - 1);
         if (getAttackTicks() > 0) {
@@ -396,7 +416,7 @@ public class LongHorseEntity extends PathfinderMob {
             yRotO = yaw;
             entityData.set(ATTACK_TYPE, 14);
             entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_LENGTH);
-            lungeCooldown = 100;
+            lungeCooldown = isSecondPhase() ? 52 : 100;
             playSound(SoundEvents.WARDEN_SONIC_BOOM, 1.8F, 0.72F);
         }
         Player owner = level().getNearestPlayer(this, 64.0D);
@@ -553,8 +573,9 @@ public class LongHorseEntity extends PathfinderMob {
         rageTicks = 20 * 30;
         entityData.set(RAGE_BLEND, 1.0F);
         entityData.set(THREAT_TARGET_ID, attacker.getId());
-        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(3.28D);
-        getNavigation().moveTo(attacker, 2.05D);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(isSecondPhase() ? 4.16D : 3.28D);
+        if (isSecondPhase()) getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(96.0D);
+        getNavigation().moveTo(attacker, isSecondPhase() ? 2.85D : 2.05D);
 
         // Avoid flooding chat and replaying the roar on every damage tick.
         if (threatMessageCooldown <= 0) {
@@ -572,37 +593,49 @@ public class LongHorseEntity extends PathfinderMob {
     }
 
     @Override
+    @Override
     public boolean doHurtTarget(Entity target) {
         if (!(target instanceof LivingEntity livingTarget) || !livingTarget.isAlive()) {
             return false;
         }
         boolean hit = super.doHurtTarget(livingTarget);
         if (hit && !level().isClientSide) {
-            // Eight basic strikes, a chained combo, a neck grab, or an aerial throw.
             int roll = random.nextInt(100);
             boolean huntingPlayer = getTarget() instanceof Player && isAggressive();
-            // Make the signature neck-wrap lift a frequent, unmistakable move
-            // instead of a rare 10% roll that players may almost never see.
-            int next = huntingPlayer
-                    ? (roll < 22 ? 18 : roll < 38 ? 13 : roll < 54 ? 9
-                        : roll < 68 ? 10 : roll < 84 ? 11 : 12)
-                    : (roll < 15 ? 18 : roll < 30 ? 13 : roll < 48 ? 1 + random.nextInt(8)
-                        : roll < 65 ? 9 : roll < 78 ? 10 : roll < 90 ? 11 : 12);
-            if (next == getAttackType()) next = next == 18 ? 13 : next >= 11 ? 1 : next + 1;
+            int next = isSecondPhase()
+                    ? (roll < 24 ? 19 : roll < 46 ? 18 : roll < 61 ? 13
+                        : roll < 73 ? 9 : roll < 82 ? 10 : roll < 92 ? 11 : 12)
+                    : huntingPlayer
+                        ? (roll < 12 ? 19 : roll < 28 ? 18 : roll < 43 ? 13 : roll < 54 ? 9
+                            : roll < 68 ? 10 : roll < 84 ? 11 : 12)
+                        : (roll < 10 ? 19 : roll < 24 ? 18 : roll < 39 ? 13
+                            : roll < 57 ? 1 + random.nextInt(8) : roll < 71 ? 9
+                            : roll < 82 ? 10 : roll < 92 ? 11 : 12);
+            if (next == getAttackType()) {
+                next = next == 19 ? 18 : next == 18 ? 13 : next >= 11 ? 1 : next + 1;
+            }
             entityData.set(ATTACK_TYPE, next);
             entityData.set(ATTACK_TICKS, attackDuration(next));
             boolean grabsTarget = (next >= 10 && next <= 13) || next == 18;
             entityData.set(GRABBED_TARGET_ID, grabsTarget ? target.getId() : -1);
             if (grabsTarget) {
                 rememberGrabbedTarget(livingTarget);
-                if (next == 18) farEndSlamCooldown = 360;
+                if (next == 18) farEndSlamCooldown = isSecondPhase() ? 180 : 360;
+            }
+            if (next == 19) {
+                tailWhipCenterX = livingTarget.getX();
+                tailWhipCenterY = livingTarget.getY() + livingTarget.getBbHeight() * 0.5D;
+                tailWhipCenterZ = livingTarget.getZ();
+                tailWhipHitIds.clear();
+                tailWhipHitIds.add(livingTarget.getId());
             }
         }
         return hit;
     }
 
     private static int attackDuration(int type) {
-        return type == 18 ? FAR_END_SLAM_DURATION : ATTACK_ANIMATION_LENGTH;
+        return type == 18 ? FAR_END_SLAM_DURATION
+                : type == 19 ? ATTACK_ANIMATION_LENGTH + 8 : ATTACK_ANIMATION_LENGTH;
     }
 
     private void rememberGrabbedTarget(LivingEntity victim) {
@@ -622,10 +655,39 @@ public class LongHorseEntity extends PathfinderMob {
         entityData.set(ATTACK_TICKS, FAR_END_SLAM_DURATION);
         entityData.set(GRABBED_TARGET_ID, victim.getId());
         rememberGrabbedTarget(victim);
-        farEndSlamCooldown = 360;
+        farEndSlamCooldown = isSecondPhase() ? 180 : 360;
         getNavigation().stop();
         setDeltaMovement(Vec3.ZERO);
         playSound(SoundEvents.WARDEN_ROAR, 1.65F, 0.62F);
+    }
+
+    private void enterSecondPhase() {
+        entityData.set(SECOND_PHASE, true);
+        entityData.set(RAGE_BLEND, 1.0F);
+        setAggressive(true);
+        rageTicks = Math.max(rageTicks, 20 * 45);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(4.16D);
+        getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(96.0D);
+        farEndSlamCooldown = Math.min(farEndSlamCooldown, 90);
+        airAttackCooldown = Math.min(airAttackCooldown, 35);
+        playSound(SoundEvents.WARDEN_ROAR, 5.0F, 0.36F);
+        if (level() instanceof ServerLevel serverLevel) {
+            DustParticleOptions phaseCracks = new DustParticleOptions(
+                    new Vector3f(1.0F, 0.015F, 0.025F), 2.0F);
+            serverLevel.sendParticles(phaseCracks, getX(), getY() + 2.0D, getZ(),
+                    90, 1.0D, 1.6D, 1.0D, 0.10D);
+            serverLevel.sendParticles(ParticleTypes.FLAME, getX(), getY() + 1.5D, getZ(),
+                    34, 0.8D, 1.2D, 0.8D, 0.075D);
+            serverLevel.sendParticles(ParticleTypes.SONIC_BOOM, getX(), getY() + 1.2D, getZ(),
+                    1, 0.0D, 0.0D, 0.0D, 0.0D);
+        }
+        net.minecraft.network.chat.Component message =
+                net.minecraft.network.chat.Component.literal(
+                        "§4[LONG HORSE] Вторая фаза пробуждена. Существо стало быстрее и опаснее!");
+        for (Player nearby : level().getEntitiesOfClass(Player.class,
+                getBoundingBox().inflate(64.0D))) {
+            nearby.displayClientMessage(message, false);
+        }
     }
 
     private void triggerBloodRageAfterSlam(LivingEntity victim) {
@@ -634,7 +696,8 @@ public class LongHorseEntity extends PathfinderMob {
         setTarget(victim.isAlive() ? victim : null);
         entityData.set(THREAT_TARGET_ID, victim.isAlive() ? victim.getId() : -1);
         entityData.set(RAGE_BLEND, 1.0F);
-        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(3.28D);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(isSecondPhase() ? 4.16D : 3.28D);
+        getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(isSecondPhase() ? 96.0D : 64.0D);
         playSound(SoundEvents.WARDEN_ROAR, 2.8F, 0.44F);
         if (level() instanceof ServerLevel serverLevel) {
             DustParticleOptions bloodMist = new DustParticleOptions(
@@ -914,6 +977,21 @@ public class LongHorseEntity extends PathfinderMob {
                     x, y + 0.18D, z, 42, 0.88D, 0.16D, 0.88D, 0.20D);
         }
 
+        if (LongHorseConfig.DESTRUCTIVE_SLAM.get()
+                && serverLevel.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            BlockPos impactBase = BlockPos.containing(x, y - 0.10D, z);
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    if (dx * dx + dz * dz > 5) continue;
+                    BlockPos blockPos = impactBase.offset(dx, 0, dz);
+                    var state = serverLevel.getBlockState(blockPos);
+                    if (state.isAir() || state.hasBlockEntity()) continue;
+                    float hardness = state.getDestroySpeed(serverLevel, blockPos);
+                    if (hardness < 0.0F || hardness > 6.0F) continue;
+                    serverLevel.destroyBlock(blockPos, true, this);
+                }
+            }
+        }
         BlockPos soundPos = BlockPos.containing(x, y, z);
         level().playSound(null, soundPos, SoundEvents.GENERIC_EXPLODE.value(),
                 SoundSource.HOSTILE, 1.65F, 0.58F);
@@ -1017,8 +1095,61 @@ public class LongHorseEntity extends PathfinderMob {
         }
     }
 
+    /**
+     * A wide tail-end sweep that hits several nearby enemies in one arc.
+     * The visual motion is carried by the distal neck joints in LongHorseModel.
+     */
+    private void applyTailWhip(int elapsed) {
+        if (elapsed != 24 || level().isClientSide) return;
+        double radius = isSecondPhase() ? 10.0D : 7.5D;
+        AABB sweepArea = new AABB(tailWhipCenterX - radius, tailWhipCenterY - 4.5D,
+                tailWhipCenterZ - radius, tailWhipCenterX + radius,
+                tailWhipCenterY + 4.5D, tailWhipCenterZ + radius);
+        float sweepDamage = (float)(getAttributeValue(Attributes.ATTACK_DAMAGE)
+                * (isSecondPhase() ? 0.55D : 0.45D));
+        int hitCount = 0;
+        for (LivingEntity enemy : level().getEntitiesOfClass(LivingEntity.class, sweepArea,
+                candidate -> candidate != this && candidate.isAlive()
+                        && !isAlliedTo(candidate) && !tailWhipHitIds.contains(candidate.getId()))) {
+            Vec3 away = new Vec3(enemy.getX() - tailWhipCenterX, 0.0D,
+                    enemy.getZ() - tailWhipCenterZ);
+            double distance = away.horizontalDistance();
+            if (distance > radius || Math.abs(enemy.getY() - tailWhipCenterY) > 4.5D) continue;
+            if (away.lengthSqr() < 1.0E-5D) {
+                Vec3 look = getLookAngle();
+                away = new Vec3(look.x, 0.0D, look.z);
+            }
+            away = away.normalize();
+            tailWhipHitIds.add(enemy.getId());
+            if (enemy.hurt(damageSources().mobAttack(this), sweepDamage)) {
+                enemy.knockback(isSecondPhase() ? 2.8D : 2.0D, -away.x, -away.z);
+                enemy.setDeltaMovement(enemy.getDeltaMovement().add(0.0D,
+                        isSecondPhase() ? 0.72D : 0.48D, 0.0D));
+                enemy.hurtMarked = true;
+                hitCount++;
+            }
+        }
+        playSound(SoundEvents.WARDEN_SONIC_BOOM, isSecondPhase() ? 3.0F : 2.2F,
+                isSecondPhase() ? 0.38F : 0.54F);
+        if (level() instanceof ServerLevel serverLevel) {
+            serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK,
+                    tailWhipCenterX, tailWhipCenterY, tailWhipCenterZ,
+                    isSecondPhase() ? 24 : 16, radius * 0.42D, 0.9D, radius * 0.42D, 0.0D);
+            DustParticleOptions wind = new DustParticleOptions(
+                    new Vector3f(0.80F, 0.025F, 0.035F), 1.35F);
+            serverLevel.sendParticles(wind, tailWhipCenterX, tailWhipCenterY,
+                    tailWhipCenterZ, hitCount > 0 ? 30 : 18,
+                    radius * 0.36D, 1.1D, radius * 0.36D, 0.08D);
+        }
+    }
+
     private void applySpecialAttackMotion() {
         int type = getAttackType();
+        if (type == 19) {
+            int elapsed = attackDuration(19) - getAttackTicks();
+            applyTailWhip(elapsed);
+            return;
+        }
         if (type == 18) {
             Entity captured = level().getEntity(entityData.get(GRABBED_TARGET_ID));
             if (!(captured instanceof LivingEntity victim)) {
@@ -1046,7 +1177,7 @@ public class LongHorseEntity extends PathfinderMob {
                         Vec3 dive = toward.normalize().scale(0.95D + (elapsed - 12) * 0.055D);
                         move(MoverType.SELF, dive);
                         if (elapsed == 20) {
-                            target.hurt(damageSources().mobAttack(this), 20.0F);
+                            target.hurt(damageSources().mobAttack(this), isSecondPhase() ? 30.0F : 20.0F);
                             target.setDeltaMovement(toward.normalize().scale(0.55D)
                                     .add(0.0D, -0.75D, 0.0D));
                             target.hurtMarked = true;
