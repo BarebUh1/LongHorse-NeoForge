@@ -734,7 +734,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 + chase * (float)Math.sin(time * 1.35F + personality) * 0.34F;
         headAxis.z = (float)Math.cos(time * 0.14F + personality * 3.0F) * 0.28F
                 - chase * (1.35F + (float)Math.sin(time * 1.75F + personality) * 0.48F);
-        headAxis.xRot = 0.0F;
+        // Rotate the skull so the elongated muzzle follows the rising neck axis.
+        headAxis.xRot = (float)(-Math.PI * 0.5D);
         head.x = 0.0F;
         head.y = 0.0F;
         head.z = 0.0F;
