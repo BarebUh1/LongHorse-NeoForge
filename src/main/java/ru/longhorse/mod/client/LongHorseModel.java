@@ -613,7 +613,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float personality = random01(seed, 7, 17);
         float spatialScale = 4.0F + random01(seed, 3, 5) * 6.0F;
         float timeScale = 55.0F + random01(seed, 5, 9) * 95.0F;
-        float motionSpeed = 0.70F + personality * 0.60F;
+        float motionSpeed = 0.70F + personality * 0.60F + chase * 1.65F;
 
         // Enlarge the skull uniformly while preserving its existing UV layout.
         // Its pivot remains independent, so the neck will not inherit this scale.
@@ -714,9 +714,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         }
 
         for (int station = 0; station < MANE_STATIONS; station++) {
-            float wave = (float)Math.sin(ageInTicks * (0.105F + movement * 0.055F)
+            float wave = (float)Math.sin(ageInTicks * (0.105F + movement * 0.055F + chase * 0.19F)
                     - station * 0.31F + personality * 5.0F);
-            float secondary = (float)Math.sin(ageInTicks * 0.17F - station * 0.19F);
+            float secondary = (float)Math.sin(ageInTicks * (0.17F + chase * 0.24F) - station * 0.19F);
             float stationWeight = 0.72F + station / (float)(MANE_STATIONS - 1) * 0.55F;
             float windWave = (float)Math.sin(ageInTicks * 0.012F - station * 0.24F
                     + windField * 2.0F);
@@ -854,21 +854,27 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     + breathPulse * breathingMask * 0.018F
                     + deepExhale * breathingMask * 0.045F;
 
+            float rageSnap = chase * (float)Math.sin(ageInTicks * 0.105F + progress * 18.0F
+                    + personality * 4.0F) * (0.10F + progress * 0.12F);
+            float rageSway = chase * (float)Math.sin(ageInTicks * 0.073F - progress * 13.0F
+                    + personality * 2.5F) * 0.085F;
             float targetZ = randomNeckAngle(progress, seed, 2)
-                    + waveMask * (slowNoise * 0.17F + midNoise * 0.065F
-                    + fineNoise * 0.022F + breathing + walkWave + flightWave + attackWave
-                    + chaseWave);
+                    + waveMask * (slowNoise * (0.17F + chase * 0.12F)
+                    + midNoise * (0.065F + chase * 0.09F)
+                    + fineNoise * (0.022F + chase * 0.045F) + breathing + walkWave
+                    + flightWave + attackWave + chaseWave + rageSnap);
             float skullApproachBlend = 1.0F - smoothstep(progress / 0.022F);
             float targetX = lerp(randomNeckAngle(progress, seed, 0),
                     -(float)Math.PI * 0.5F, skullApproachBlend)
                     + waveMask * (smoothNoise(progress * spatialScale * 0.9F,
                     ageInTicks / (timeScale * 0.78F), seed ^ 0x13579BDF) * 0.15F
-                    + (float)Math.sin(time * 0.25F - progress * 5.2F) * 0.035F
-                    + walkWave * 0.55F - flight * 0.13F - rush * 0.20F
+                    + (float)Math.sin(time * (0.25F + chase * 1.4F) - progress * 5.2F) * (0.035F + chase * 0.055F)
+                    + rageSway + walkWave * 0.55F - flight * 0.13F - rush * 0.20F
                     + flightTransition * (float)Math.sin(time * 1.8F - progress * 4.0F) * 0.10F);
             float targetY = randomNeckAngle(progress, seed, 1)
-                    + waveMask * smoothNoise(progress * spatialScale * 1.1F,
-                    ageInTicks / (timeScale * 0.69F), seed ^ 0x2468ACE0) * 0.12F;
+                     + waveMask * smoothNoise(progress * spatialScale * 1.1F,
+                    ageInTicks / (timeScale * 0.69F), seed ^ 0x2468ACE0) * (0.12F + chase * 0.10F)
+                    + chase * (float)Math.sin(ageInTicks * 0.091F + progress * 15.0F) * 0.075F;
 
             // Attack 12 coils the first length of the neck around the victim.
             // Three traveling loops tighten during the lift and release after impact.
