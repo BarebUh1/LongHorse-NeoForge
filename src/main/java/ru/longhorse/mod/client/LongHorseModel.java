@@ -10,6 +10,9 @@ import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.resources.ResourceLocation;
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 import ru.longhorse.mod.LongHorseEntity;
 
 /**
@@ -60,6 +63,22 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private float previousManePitch;
     private float previousManeTime = Float.NaN;
 
+    // Per-entity spring state: the renderer reuses one model instance for many
+    // Long Horses, so the inertia must not leak from one creature to another.
+    private static final Map<LongHorseEntity, NeckInertiaState> NECK_INERTIA =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    private static final class NeckInertiaState {
+        final float[] x = new float[SEGMENTS];
+        final float[] y = new float[SEGMENTS];
+        final float[] z = new float[SEGMENTS];
+        final float[] velocityX = new float[SEGMENTS];
+        final float[] velocityY = new float[SEGMENTS];
+        final float[] velocityZ = new float[SEGMENTS];
+        float previousAge = Float.NaN;
+        boolean initialized;
+    }
+
     public LongHorseModel(ModelPart root) {
         rootPart = root;
         headAxis = root.getChild("head_axis");
@@ -104,6 +123,11 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private static float smoothstep(float value) {
         float x = Math.max(0.0F, Math.min(1.0F, value));
         return x * x * (3.0F - 2.0F * x);
+    }
+
+    private static float angleDifference(float target, float current) {
+        float difference = target - current;
+        return (float)Math.atan2(Math.sin(difference), Math.cos(difference));
     }
 
     private static int hash(int seed, int x, int y) {
@@ -764,6 +788,13 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float attack = entity.getAttackProgress();
         int attackType = entity.getAttackType();
         float flightTransition = (float)Math.sin(flight * Math.PI);
+        NeckInertiaState neckInertia;
+        synchronized (NECK_INERTIA) {
+            neckInertia = NECK_INERTIA.computeIfAbsent(entity, ignored -> new NeckInertiaState());
+        }
+        float neckDeltaTime = Float.isNaN(neckInertia.previousAge) ? 1.0F
+                : clamp(ageInTicks - neckInertia.previousAge, 0.0F, 1.5F);
+        neckInertia.previousAge = ageInTicks;
 
         // Each attack has a distinct anticipation, strike and recovery curve.
         float anticipation = smoothstep(attack / 0.34F);
@@ -1104,6 +1135,14 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             targetZ += (float)Math.cos(time * 1.35F - progress * 5.0F)
                     * flightArc * 1.25F;
 
+            // The vertebrae inherit a restrained portion of the skull's pose.
+            // The spring system below makes this influence travel down the chain
+            // with increasing delay instead of rotating the whole neck at once.
+            float skullFollow = 1.0F - smoothstep(progress / 0.62F);
+            targetX += head.xRot * 0.20F * skullFollow;
+            targetY += head.yRot * 0.18F * skullFollow;
+            targetZ += head.zRot * 0.20F * skullFollow;
+
             // Rage motion: travelling whip snaps, irregular spirals and upper-neck aiming.
             float rageTime = ageInTicks * (0.19F + movement * 0.06F);
             float upperAim = smoothstep((progress - 0.30F) / 0.48F) * chase;
@@ -1202,11 +1241,50 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 targetY += constrict * coilRegion * cinchWave * 0.22F;
             }
 
-            // Convert smoothly varying absolute target angles into local joint
-            // deltas so rotations accumulate along the chain without snapping.
-            neck[i].xRot = targetX - previousX;
-            neck[i].yRot = targetY - previousY;
-            neck[i].zRot = targetZ - previousZ;
+            // A damped spring lets the skull lead while the vertebrae follow
+            // progressively later down the chain. Angular speed is capped to
+            // prevent sharp snaps when the head or an attack changes direction.
+            float distanceFromSkull = smoothstep(progress / 0.78F);
+            float stiffness = lerp(0.34F, 0.095F, distanceFromSkull);
+            float velocityRetention = lerp(0.56F, 0.78F, distanceFromSkull);
+            float maxAngularSpeed = lerp(0.34F, 0.075F, distanceFromSkull);
+            float attackDrive = smoothstep(attack / 0.12F);
+            stiffness = lerp(stiffness, 0.43F, attackDrive * 0.70F);
+            maxAngularSpeed = lerp(maxAngularSpeed, 0.40F, attackDrive * 0.65F);
+
+            if (!neckInertia.initialized) {
+                neckInertia.x[i] = targetX;
+                neckInertia.y[i] = targetY;
+                neckInertia.z[i] = targetZ;
+                neckInertia.velocityX[i] = 0.0F;
+                neckInertia.velocityY[i] = 0.0F;
+                neckInertia.velocityZ[i] = 0.0F;
+            } else if (neckDeltaTime > 0.0F) {
+                float damping = (float)Math.pow(velocityRetention, neckDeltaTime);
+                neckInertia.velocityX[i] = (neckInertia.velocityX[i]
+                        + angleDifference(targetX, neckInertia.x[i]) * stiffness * neckDeltaTime) * damping;
+                neckInertia.velocityY[i] = (neckInertia.velocityY[i]
+                        + angleDifference(targetY, neckInertia.y[i]) * stiffness * neckDeltaTime) * damping;
+                neckInertia.velocityZ[i] = (neckInertia.velocityZ[i]
+                        + angleDifference(targetZ, neckInertia.z[i]) * stiffness * neckDeltaTime) * damping;
+                neckInertia.velocityX[i] = clamp(neckInertia.velocityX[i],
+                        -maxAngularSpeed, maxAngularSpeed);
+                neckInertia.velocityY[i] = clamp(neckInertia.velocityY[i],
+                        -maxAngularSpeed, maxAngularSpeed);
+                neckInertia.velocityZ[i] = clamp(neckInertia.velocityZ[i],
+                        -maxAngularSpeed, maxAngularSpeed);
+                neckInertia.x[i] += neckInertia.velocityX[i] * neckDeltaTime;
+                neckInertia.y[i] += neckInertia.velocityY[i] * neckDeltaTime;
+                neckInertia.z[i] += neckInertia.velocityZ[i] * neckDeltaTime;
+            }
+
+            float smoothTargetX = neckInertia.x[i];
+            float smoothTargetY = neckInertia.y[i];
+            float smoothTargetZ = neckInertia.z[i];
+            // Convert the filtered absolute angles into local joint deltas.
+            neck[i].xRot = smoothTargetX - previousX;
+            neck[i].yRot = smoothTargetY - previousY;
+            neck[i].zRot = smoothTargetZ - previousZ;
             // A travelling, damped alignment ripple makes the vertebrae appear
             // to settle back into their sockets during gradual bone repair.
             if (repairBlend > 0.0F) {
@@ -1217,9 +1295,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 neck[i].zRot += repairBlend * repairWave * 0.012F;
                 neck[i].y += repairBlend * Math.abs(repairWave) * 0.045F;
             }
-            previousX = targetX;
-            previousY = targetY;
-            previousZ = targetZ;
+            previousX = smoothTargetX;
+            previousY = smoothTargetY;
+            previousZ = smoothTargetZ;
 
             // A slight travelling flex makes walking visible in the long neck.
             neck[i].y = (i == 0 ? 0.0F : -SEGMENT_SPACING)
@@ -1234,5 +1312,6 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 neck[i].zScale = 1.0F;
             }
         }
+        neckInertia.initialized = true;
     }
 }
