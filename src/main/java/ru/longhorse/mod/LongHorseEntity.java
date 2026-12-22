@@ -55,6 +55,7 @@ public class LongHorseEntity extends PathfinderMob {
     private int rageTicks = 0;
     private int lungeCooldown = 0;
     private int airAttackCooldown = 60;
+    private int farEndSlamCooldown = 0;
     private int airborneTargetTicks = 0;
     private int groundedTargetTicks = 0;
     private boolean automaticFlight = false;
@@ -317,6 +318,7 @@ public class LongHorseEntity extends PathfinderMob {
         }
         if (lungeCooldown > 0) lungeCooldown--;
         if (airAttackCooldown > 0) airAttackCooldown--;
+        if (farEndSlamCooldown > 0) farEndSlamCooldown--;
 
         // Guard mode keeps scanning for threats while airborne too; the ground
         // guard branch below is skipped by the early return in the flight handler.
@@ -358,6 +360,19 @@ public class LongHorseEntity extends PathfinderMob {
                     aerialType == 16 ? 1.8F : 1.35F,
                     aerialType == 18 ? 0.55F : aerialType == 16 ? 0.72F : 0.82F);
         }
+        // The distal end of the neck can initiate its own ranged capture instead
+        // of waiting for a normal melee hit. Require line of sight and a brief cooldown.
+        LivingEntity distantTarget = getTarget();
+        if (!isFlying() && !isStaying() && distantTarget != null && distantTarget.isAlive()
+                && (isAggressive() || isGuarding()) && getAttackTicks() == 0
+                && farEndSlamCooldown <= 0) {
+            double targetDistance = distanceToSqr(distantTarget);
+            if (targetDistance >= 36.0D && targetDistance <= 576.0D
+                    && getSensing().hasLineOfSight(distantTarget)) {
+                beginFarEndNeckSlam(distantTarget);
+            }
+        }
+
         if (getTarget() == null && getThreatTargetId() >= 0) {
             entityData.set(THREAT_TARGET_ID, -1);
             getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.38D);
@@ -599,6 +614,17 @@ public class LongHorseEntity extends PathfinderMob {
         grabbedTargetSlamHeight = Math.max(grabbedTargetGroundY + 100.0D,
                 grabbedTargetLiftBaseY + 30.0D);
         farEndSlamImpacted = false;
+    }
+
+    private void beginFarEndNeckSlam(LivingEntity victim) {
+        entityData.set(ATTACK_TYPE, 18);
+        entityData.set(ATTACK_TICKS, FAR_END_SLAM_DURATION);
+        entityData.set(GRABBED_TARGET_ID, victim.getId());
+        rememberGrabbedTarget(victim);
+        farEndSlamCooldown = 360;
+        getNavigation().stop();
+        setDeltaMovement(Vec3.ZERO);
+        playSound(SoundEvents.WARDEN_ROAR, 1.65F, 0.62F);
     }
 
     private double findGroundY(double x, double y, double z) {
