@@ -1057,21 +1057,28 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 targetZ = lerp(targetZ, 0.0F, extension);
             }
             if (attackType == 13) {
-                float coilActive = smoothstep((attack - 0.015F) / 0.12F)
-                        * (1.0F - smoothstep((attack - 0.86F) / 0.12F));
-                // A broad, high-contrast spiral visibly closes around the victim.
-                // Keep the first neck joints mobile while the long upper section
-                // forms several large loops around the lifted target.
-                float upperRegion = smoothstep((0.88F - progress) / 0.16F);
-                float rootFade = smoothstep(progress / 0.025F);
-                float coilRegion = upperRegion * rootFade;
-                float rising = smoothstep((attack - 0.06F) / 0.62F);
-                float coilPhase = progress * 38.0F - rising * 12.0F;
-                float coilAmount = coilActive * coilRegion * (1.05F + rising * 0.72F);
+                float coilActive = smoothstep((attack - 0.025F) / 0.10F)
+                        * (1.0F - smoothstep((attack - 0.91F) / 0.08F));
+                // The chain closes around the captive from the lower bends upward.
+                // A distinct constriction pulse precedes the lift, matching the
+                // server-side squeeze and making the capture readable at a distance.
+                float coilRegion = smoothstep(progress / 0.035F)
+                        * (1.0F - smoothstep((progress - 0.965F) / 0.035F));
+                float constrict = smoothstep((attack - 0.13F) / 0.10F)
+                        * (1.0F - smoothstep((attack - 0.36F) / 0.13F));
+                float rising = smoothstep((attack - 0.30F) / 0.54F);
+                float coilPhase = progress * 54.0F - constrict * 3.2F - rising * 8.5F;
+                float coilAmount = coilActive * coilRegion
+                        * (1.30F + constrict * 0.62F + rising * 0.38F);
                 targetX += (float)Math.cos(coilPhase) * coilAmount;
                 targetZ += (float)Math.sin(coilPhase) * coilAmount;
                 targetY += coilActive * coilRegion
-                        * (float)Math.sin(coilPhase * 0.5F) * 0.48F;
+                        * (float)Math.sin(coilPhase * 0.5F + constrict * 0.7F)
+                        * (0.42F + constrict * 0.30F);
+                // The tightening pulse pulls the upper vertebrae inward in a
+                // traveling wave, like several loops cinching around a torso.
+                float cinchWave = (float)Math.sin(progress * 34.0F - attack * 18.0F);
+                targetY += constrict * coilRegion * cinchWave * 0.22F;
             }
 
             // Convert smoothly varying absolute target angles into local joint
