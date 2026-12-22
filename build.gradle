@@ -168,6 +168,17 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
         paintTile(72, 72, 20, 10, 'bone', 416)
         paintTile(72, 82, 20, 8, 'bone', 417)
 
+        // Dedicated filled UV regions for the rebuilt skull. Several of the
+        // elongated nasal bones need full 36-40 pixel UV rectangles; leaving
+        // these areas blank made parts of the muzzle render transparent.
+        paintTile(0, 60, 36, 36, 'bone', 421)
+        paintTile(36, 60, 36, 36, 'bone', 422)
+        paintTile(68, 52, 40, 38, 'bone', 423)
+        paintTile(96, 72, 10, 9, 'bone', 424)
+        paintTile(88, 88, 10, 10, 'bone', 425)
+        paintTile(96, 100, 10, 9, 'bone', 426)
+        paintTile(32, 100, 8, 8, 'tooth', 427)
+
         def graphics = atlas.createGraphics()
         // Detail strokes are expressed in atlas pixels, not output pixels.
         graphics.setStroke(new BasicStroke((float)(1.15F * scale), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND))
@@ -241,7 +252,9 @@ def generateLongHorseTexture = tasks.register('generateLongHorseTexture') {
         def boneTiles = [[0,0,28,18],[32,0,28,18],[64,0,28,18],[96,0,28,18],
                          [0,18,32,15],[34,18,32,15],[68,18,28,11],
                          [20,36,18,10],[40,36,20,10],[20,48,24,12],[100,36,24,14],
-                         [72,72,20,10],[72,82,20,8]]
+                         [72,72,20,10],[72,82,20,8],
+                         [0,60,36,36],[36,60,36,36],[68,52,40,38],
+                         [96,72,10,9],[88,88,10,10],[96,100,10,9]]
         for (def tile : boneTiles) {
             int u = tile[0] as int, v = tile[1] as int
             int w = tile[2] as int, h = tile[3] as int
