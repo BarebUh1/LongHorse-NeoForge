@@ -873,6 +873,21 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 targetX += (float)Math.cos(wrapPhase) * wrapAmount;
                 targetZ += (float)Math.sin(wrapPhase) * wrapAmount;
             }
+            if (attackType == 13) {
+                float coilActive = smoothstep((attack - 0.02F) / 0.18F)
+                        * (1.0F - smoothstep((attack - 0.82F) / 0.16F));
+                // The final quarter of the chain stays curled along the ground.
+                // The upper three quarters sweep into tall, slow spirals.
+                float upperRegion = smoothstep((0.76F - progress) / 0.10F);
+                float rootFade = smoothstep(progress / 0.045F);
+                float coilRegion = upperRegion * rootFade;
+                float rising = smoothstep((attack - 0.08F) / 0.72F);
+                float coilPhase = progress * 31.0F - rising * 9.5F;
+                float coilAmount = coilActive * coilRegion * (0.72F + rising * 0.48F);
+                targetX += (float)Math.cos(coilPhase) * coilAmount;
+                targetZ += (float)Math.sin(coilPhase) * coilAmount;
+                targetY += coilActive * coilRegion * (float)Math.sin(coilPhase * 0.5F) * 0.32F;
+            }
 
             // Convert smoothly varying absolute target angles into local joint
             // deltas so rotations accumulate along the chain without snapping.
