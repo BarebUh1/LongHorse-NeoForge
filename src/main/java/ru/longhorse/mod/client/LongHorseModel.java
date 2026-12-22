@@ -23,9 +23,10 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private static final int SEGMENTS = 840;
     private static final float SEGMENT_SPACING = 12.5F;
     private static final int MANE_SPACING = 5;
-    private static final int MANE_STATIONS = (SEGMENTS + MANE_SPACING - 1) / MANE_SPACING;
+    private static final int MANE_STATIONS = (SEGMENTS + MANE_SPACING - 1) / MANE_SPACING
+            + (SEGMENTS % MANE_SPACING == 0 ? 1 : 0);
     private static final int MANE_SIDES = 1;
-    private static final int MANE_LOCKS = 3;
+    private static final int MANE_LOCKS = 5;
     private final ModelPart[][] maneLocks = new ModelPart[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
     private final ModelPart[][] maneTips = new ModelPart[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
     private final float[][] maneTipSwing = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
@@ -377,9 +378,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                         PartPose.ZERO);
             }
 
-            // Black locks grow from one continuous dorsal face of each neck
-            // segment, following the ridge from the skull to the far end.
-            if (i % MANE_SPACING == 0) {
+            // Five dense rows of black locks cover the broad outer face of the neck.
+            // Add a final station explicitly so the mane reaches the last segment.
+            if (i % MANE_SPACING == 0 || i == SEGMENTS - 1) {
                 int station = i / MANE_SPACING;
                 for (int side = 0; side < MANE_SIDES; side++) {
                     float sideSign = side == 0 ? -1.0F : 1.0F;
@@ -388,9 +389,13 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                             CubeListBuilder.create(),
                             PartPose.offset(0.0F, 0.0F, -depth / 2.0F - 0.28F));
                     for (int lock = 0; lock < MANE_LOCKS; lock++) {
-                        float spread = (lock - 1) * 0.82F;
-                        float length = 56.0F + lock * 2.0F + ((station + lock) % 3) * 1.5F;
-                        float thickness = lock == 1 ? 0.92F : 0.66F;
+                        float centerDistance = Math.abs(lock - (MANE_LOCKS - 1) * 0.5F);
+                        // Spread the roots nearly edge-to-edge across the broad face,
+                        // rather than leaving the mane as a narrow strip at the center.
+                        float spread = (lock - (MANE_LOCKS - 1) * 0.5F) * 1.08F;
+                        float length = 58.0F + centerDistance * 1.6F
+                                + ((station + lock) % 3) * 1.5F;
+                        float thickness = 1.08F - centerDistance * 0.09F;
                         PartDefinition lockRoot = maneRoot.addOrReplaceChild("lock_" + lock,
                                 CubeListBuilder.create().texOffs(108, 54)
                                         .addBox(-thickness / 2.0F, 0.0F, -0.22F,
