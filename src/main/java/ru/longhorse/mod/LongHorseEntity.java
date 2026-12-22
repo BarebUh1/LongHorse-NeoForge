@@ -273,32 +273,45 @@ public class LongHorseEntity extends PathfinderMob {
         entityData.set(FLIGHT_RUSH, Mth.lerp(targetRush > rush ? 0.075F : 0.045F,
                 rush, targetRush));
 
-        // Fly directly in 3D space while following the nearest player.
+        // Flight remains active during combat. While an attack is running,
+        // steer toward the actual combat target instead of the owner's follow point.
         if (isFlying()) {
             getNavigation().stop();
-            if (isFollowing() && !isStaying() && owner != null) {
-                Vec3 look = owner.getLookAngle();
-                boolean hovering = owner.getDeltaMovement().horizontalDistanceSqr() < 0.0025D;
+            LivingEntity combatTarget = getTarget();
+            boolean attackingInFlight = getAttackTicks() > 0
+                    && combatTarget != null && combatTarget.isAlive();
+            LivingEntity flightTarget = attackingInFlight ? combatTarget : owner;
+            if (isFollowing() && !isStaying() && flightTarget != null) {
+                Vec3 look = flightTarget.getLookAngle();
+                boolean hovering = flightTarget.getDeltaMovement().horizontalDistanceSqr() < 0.0025D;
                 double hoverBob = hovering ? Math.sin(tickCount * 0.075D) * 0.28D : 0.0D;
-                double followDistance = 3.0D - rush * 0.65D;
-                Vec3 target = new Vec3(owner.getX() - look.x * followDistance,
-                        owner.getY() + 2.4D + hoverBob, owner.getZ() - look.z * followDistance);
-                Vec3 offset = target.subtract(position());
-                Vec3 velocity = offset.scale(0.075D + rush * 0.055D)
+                double followDistance = attackingInFlight ? 1.65D : 3.0D - rush * 0.65D;
+                double heightOffset = attackingInFlight ? 1.35D : 2.4D;
+                Vec3 destination = new Vec3(
+                        flightTarget.getX() - look.x * followDistance,
+                        flightTarget.getY() + heightOffset + hoverBob,
+                        flightTarget.getZ() - look.z * followDistance);
+                Vec3 offset = destination.subtract(position());
+                double steering = attackingInFlight ? 0.095D : 0.075D + rush * 0.055D;
+                Vec3 velocity = offset.scale(steering)
                         .subtract(getDeltaMovement().scale(0.18D));
                 double speed = velocity.length();
-                double maxSpeed = hovering ? 0.30D + rush * 0.35D : 0.48D + rush * 0.82D;
+                double maxSpeed = attackingInFlight
+                        ? 0.92D + rush * 0.48D
+                        : (hovering ? 0.30D + rush * 0.35D : 0.48D + rush * 0.82D);
                 if (speed > maxSpeed) velocity = velocity.scale(maxSpeed / speed);
                 move(MoverType.SELF, velocity);
                 setDeltaMovement(Vec3.ZERO);
                 if (velocity.horizontalDistanceSqr() > 0.0004D) {
                     float targetYaw = (float)(Mth.atan2(-velocity.x, velocity.z) * (180.0D / Math.PI));
-                    setYRot(Mth.rotLerp(0.18F, getYRot(), targetYaw));
+                    setYRot(Mth.rotLerp(attackingInFlight ? 0.28F : 0.18F,
+                            getYRot(), targetYaw));
                     yRotO = getYRot();
                 }
                 float targetPitch = (float)(-Mth.atan2(velocity.y,
                         Math.max(0.001D, velocity.horizontalDistance())) * (180.0D / Math.PI));
-                setXRot(Mth.rotLerp(0.12F, getXRot(), targetPitch));
+                setXRot(Mth.rotLerp(attackingInFlight ? 0.20F : 0.12F,
+                        getXRot(), targetPitch));
                 xRotO = getXRot();
             } else {
                 setDeltaMovement(Vec3.ZERO);
