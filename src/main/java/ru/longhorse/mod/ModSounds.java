@@ -14,5 +14,17 @@ public final class ModSounds {
             SOUND_EVENTS.register("long_horse_breath", () -> SoundEvent.createVariableRangeEvent(
                     ResourceLocation.fromNamespaceAndPath(LongHorseMod.MOD_ID, "long_horse_breath")));
 
+    public static final DeferredHolder<SoundEvent, SoundEvent> HORROR_WHISPER =
+            SOUND_EVENTS.register("horror_whisper", () -> SoundEvent.createVariableRangeEvent(
+                    ResourceLocation.fromNamespaceAndPath(LongHorseMod.MOD_ID, "horror_whisper")));
+
+    public static final DeferredHolder<SoundEvent, SoundEvent> HORROR_FOOTSTEP =
+            SOUND_EVENTS.register("horror_footstep", () -> SoundEvent.createVariableRangeEvent(
+                    ResourceLocation.fromNamespaceAndPath(LongHorseMod.MOD_ID, "horror_footstep")));
+
+    public static final DeferredHolder<SoundEvent, SoundEvent> HORROR_REAPPEAR =
+            SOUND_EVENTS.register("horror_reappear", () -> SoundEvent.createVariableRangeEvent(
+                    ResourceLocation.fromNamespaceAndPath(LongHorseMod.MOD_ID, "horror_reappear")));
+
     private ModSounds() {}
 }
