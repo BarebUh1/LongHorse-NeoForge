@@ -1,11 +1,15 @@
 package ru.longhorse.mod;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -44,6 +48,7 @@ public class LongHorseEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> THREAT_TARGET_ID = SynchedEntityData.defineId(LongHorseEntity.class, EntityDataSerializers.INT);
     private static final int ATTACK_ANIMATION_LENGTH = 48;
     private int threatMessageCooldown = 0;
+    private boolean grabbedTargetHadNoGravity;
 
     public LongHorseEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -292,26 +297,121 @@ public class LongHorseEntity extends PathfinderMob {
         if (hit && !level().isClientSide) {
             // Eight basic strikes, a chained combo, a neck grab, or an aerial throw.
             int roll = random.nextInt(100);
-            int next = getTarget() instanceof Player && isAggressive()
-                    ? (roll < 55 ? 9 : roll < 82 ? 10 : 11)
-                    : (roll < 48 ? 1 + random.nextInt(8)
-                        : roll < 72 ? 9 : roll < 88 ? 10 : 11);
-            if (next == getAttackType()) next = next == 11 ? 1 : next + 1;
+            boolean huntingPlayer = getTarget() instanceof Player && isAggressive();
+            int next = huntingPlayer
+                    ? (roll < 48 ? 9 : roll < 69 ? 10 : roll < 86 ? 11 : 12)
+                    : (roll < 44 ? 1 + random.nextInt(8)
+                        : roll < 65 ? 9 : roll < 80 ? 10 : roll < 91 ? 11 : 12);
+            if (next == getAttackType()) next = next >= 11 ? 1 : next + 1;
             entityData.set(ATTACK_TYPE, next);
             entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_LENGTH);
-            entityData.set(GRABBED_TARGET_ID, (next == 10 || next == 11)
-                    && target instanceof LivingEntity ? target.getId() : -1);
+            boolean grabsTarget = next == 10 || next == 11 || next == 12;
+            entityData.set(GRABBED_TARGET_ID, grabsTarget ? target.getId() : -1);
+            if (next == 12) grabbedTargetHadNoGravity = livingTarget.isNoGravity();
         }
         return hit;
     }
 
+    /**
+     * Lifts a victim inside a tightening neck coil, then drives it into the
+     * ground. The impact is purely visual: terrain blocks are not modified.
+     */
+    private void applyNeckWrapSlam(LivingEntity victim, int elapsed) {
+        Vec3 facing = getLookAngle();
+        Vec3 forward = new Vec3(facing.x, 0.0D, facing.z);
+        if (forward.lengthSqr() < 1.0E-4D) forward = new Vec3(0.0D, 0.0D, 1.0D);
+        forward = forward.normalize();
+        Vec3 right = new Vec3(-forward.z, 0.0D, forward.x);
+
+        double centerX = getX() + forward.x * 1.10D;
+        double centerZ = getZ() + forward.z * 1.10D;
+        double groundY = getY() + 0.04D;
+
+        victim.setNoGravity(true);
+        victim.setDeltaMovement(Vec3.ZERO);
+        victim.fallDistance = 0.0F;
+
+        if (elapsed < 16) {
+            double progress = elapsed / 15.0D;
+            double angle = elapsed * 0.48D;
+            double radius = 0.72D - progress * 0.16D;
+            double lift = 0.55D + progress * 1.55D;
+            double orbit = Math.sin(angle) * radius;
+            double forwardOffset = Math.cos(angle) * radius * 0.22D;
+            victim.setPos(centerX + right.x * orbit + forward.x * forwardOffset,
+                    groundY + lift, centerZ + right.z * orbit + forward.z * forwardOffset);
+        } else if (elapsed < 24) {
+            double angle = 7.2D + (elapsed - 16) * 0.26D;
+            double radius = 0.34D;
+            victim.setPos(centerX + right.x * Math.sin(angle) * radius,
+                    groundY + 2.10D + Math.sin(elapsed * 0.42D) * 0.08D,
+                    centerZ + right.z * Math.sin(angle) * radius);
+        } else if (elapsed < 29) {
+            double slamProgress = (elapsed - 24) / 5.0D;
+            double ease = slamProgress * slamProgress * (3.0D - 2.0D * slamProgress);
+            victim.setPos(centerX, groundY + 2.10D * (1.0D - ease), centerZ);
+        } else if (elapsed == 29) {
+            victim.setPos(centerX, groundY, centerZ);
+            victim.setOnGround(true);
+            victim.hurtMarked = true;
+            victim.hurt(damageSources().mobAttack(this), 12.0F);
+            spawnNeckSlamEffects(centerX, groundY, centerZ);
+        } else if (elapsed < 36) {
+            victim.setPos(centerX, groundY, centerZ);
+            victim.setOnGround(true);
+            victim.hurtMarked = true;
+        } else {
+            victim.setNoGravity(grabbedTargetHadNoGravity);
+            victim.setOnGround(false);
+            victim.setDeltaMovement(forward.scale(0.22D).add(0.0D, 0.08D, 0.0D));
+            victim.hurtMarked = true;
+            entityData.set(GRABBED_TARGET_ID, -1);
+        }
+    }
+
+    private void spawnNeckSlamEffects(double x, double y, double z) {
+        if (!(level() instanceof ServerLevel serverLevel)) return;
+
+        BlockPos groundPos = BlockPos.containing(x, y - 0.10D, z);
+        var groundState = level().getBlockState(groundPos);
+        serverLevel.sendParticles(ParticleTypes.EXPLOSION_EMITTER,
+                x, y + 0.12D, z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+        serverLevel.sendParticles(ParticleTypes.CLOUD,
+                x, y + 0.14D, z, 28, 0.72D, 0.10D, 0.72D, 0.12D);
+        serverLevel.sendParticles(ParticleTypes.POOF,
+                x, y + 0.18D, z, 18, 0.60D, 0.22D, 0.60D, 0.10D);
+        if (!groundState.isAir()) {
+            BlockParticleOption debris = new BlockParticleOption(ParticleTypes.BLOCK, groundState);
+            serverLevel.sendParticles(debris,
+                    x, y + 0.18D, z, 42, 0.88D, 0.16D, 0.88D, 0.20D);
+        }
+
+        BlockPos soundPos = BlockPos.containing(x, y, z);
+        level().playSound(null, soundPos, SoundEvents.GENERIC_EXPLODE,
+                SoundSource.HOSTILE, 1.65F, 0.58F);
+        level().playSound(null, soundPos, SoundEvents.ANVIL_LAND,
+                SoundSource.HOSTILE, 1.25F, 0.62F);
+    }
+
     private void applySpecialAttackMotion() {
         int type = getAttackType();
-        if (type != 10 && type != 11) return;
+        if (type != 10 && type != 11 && type != 12) return;
         Entity target = level().getEntity(entityData.get(GRABBED_TARGET_ID));
-        if (!(target instanceof LivingEntity living) || !living.isAlive()) return;
+        if (!(target instanceof LivingEntity living)) {
+            entityData.set(GRABBED_TARGET_ID, -1);
+            return;
+        }
+        if (!living.isAlive()) {
+            if (type == 12) living.setNoGravity(grabbedTargetHadNoGravity);
+            entityData.set(GRABBED_TARGET_ID, -1);
+            return;
+        }
 
         int elapsed = ATTACK_ANIMATION_LENGTH - getAttackTicks();
+        if (type == 12) {
+            applyNeckWrapSlam(living, elapsed);
+            return;
+        }
         Vec3 forward = getLookAngle();
         if (elapsed < 25) {
             double lift = type == 11 ? 1.65D : 1.15D;
