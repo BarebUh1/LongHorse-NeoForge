@@ -24,7 +24,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private static final float SEGMENT_SPACING = 12.5F;
     private static final int MANE_SPACING = 5;
     private static final int MANE_STATIONS = (SEGMENTS + MANE_SPACING - 1) / MANE_SPACING;
-    private static final int MANE_SIDES = 2;
+    private static final int MANE_SIDES = 1;
     private static final int MANE_LOCKS = 3;
     private final ModelPart[][] maneLocks = new ModelPart[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
     // The full 840-joint chain follows a long climbing path with rounded right-angle turns.
@@ -165,9 +165,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         // continues upward along the neck's vertical tangent. The child skull
         // keeps its own local look and attack rotations.
         PartDefinition headAxis = root.addOrReplaceChild("head_axis",
-                CubeListBuilder.create(),
-                PartPose.offsetAndRotation(0.0F, 10.0F, 0.0F,
-                        (float)Math.PI * 0.5F, 0.0F, 0.0F));
+                CubeListBuilder.create(), PartPose.offset(0.0F, 10.0F, 0.0F));
 
         // Rounded braincase built from overlapping beveled volumes for a softer silhouette.
         PartDefinition head = headAxis.addOrReplaceChild("head", CubeListBuilder.create()
@@ -250,7 +248,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             float x = -1.55F + i * 1.03F;
             float length = 6.8F + (i % 2) * 1.6F;
             skullMane.addOrReplaceChild("skull_lock_" + i,
-                    CubeListBuilder.create().texOffs(84, 36)
+                    CubeListBuilder.create().texOffs(160, 72)
                             .addBox(-0.34F, 0.0F, -0.24F, 0.68F, length, 0.48F,
                                     new CubeDeformation(0.08F)),
                     PartPose.offset(x, -4.25F, -5.3F));
@@ -343,8 +341,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             PartDefinition segment = parent.addOrReplaceChild(
                     String.format("neck_%03d", i), section, pivot);
 
-            // Long, dark locks hang from both sides of the neck. Each station
-            // follows its own neck joint, while the three locks fan out slightly.
+            // Black locks grow from one continuous dorsal face of each neck
+            // segment, following the ridge from the skull to the far end.
             if (i % MANE_SPACING == 0) {
                 int station = i / MANE_SPACING;
                 for (int side = 0; side < MANE_SIDES; side++) {
@@ -352,13 +350,13 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     PartDefinition maneRoot = segment.addOrReplaceChild(
                             String.format("mane_root_%02d_%d", station, side),
                             CubeListBuilder.create(),
-                            PartPose.offset(sideSign * (width * 0.43F), 3.6F, 0.0F));
+                            PartPose.offset(0.0F, -8.45F, -depth / 2.0F - 0.28F));
                     for (int lock = 0; lock < MANE_LOCKS; lock++) {
                         float spread = (lock - 1) * 0.82F;
                         float length = 52.0F + lock * 8.0F + ((station + lock) % 3) * 2.5F;
                         float thickness = lock == 1 ? 0.92F : 0.66F;
                         maneRoot.addOrReplaceChild("lock_" + lock,
-                                CubeListBuilder.create().texOffs(84, 36)
+                                CubeListBuilder.create().texOffs(160, 0)
                                         .addBox(-thickness / 2.0F, 0.0F, -0.22F,
                                                 thickness, length, 0.44F,
                                                 new CubeDeformation(0.06F)),
@@ -370,7 +368,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             parent = segment;
         }
 
-        return LayerDefinition.create(mesh, 128, 128);
+        return LayerDefinition.create(mesh, 256, 256);
     }
 
 
@@ -512,7 +510,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 + attack * attackHeadOffset(attackType, anticipation, impact, recovery);
         headAxis.x = (float)Math.sin(time * 0.17F + personality * 2.0F) * 0.30F;
         headAxis.z = (float)Math.cos(time * 0.14F + personality * 3.0F) * 0.28F;
-        headAxis.xRot = (float)Math.PI * 0.5F;
+        headAxis.xRot = 0.0F;
         head.x = 0.0F;
         head.y = 0.0F;
         head.z = 0.0F;
@@ -535,7 +533,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         // 90-degree base pitch rotates its rear edge onto the neck axis.
         // Keep the neck pivot 13 units below the skull pivot to overlap the
         // terminal neck section with the occipital bone without a right angle.
-        neckRoot.setPos(headAxis.x, headAxis.y - 13.0F, headAxis.z);
+        neckRoot.setPos(headAxis.x, headAxis.y, headAxis.z + 7.0F);
         neckRoot.xRot = (float)Math.sin(time * 0.26F + personality * 4.0F) * 0.035F
                 + deepExhale * 0.055F - flight * 0.18F
                 - flightTransition * 0.12F - rush * 0.28F;
@@ -687,7 +685,9 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             float targetZ = randomNeckAngle(progress, seed, 2)
                     + waveMask * (slowNoise * 0.17F + midNoise * 0.065F
                     + fineNoise * 0.022F + breathing + walkWave + flightWave + attackWave);
-            float targetX = randomNeckAngle(progress, seed, 0)
+            float skullApproachBlend = 1.0F - smoothstep(progress / 0.022F);
+            float targetX = lerp(randomNeckAngle(progress, seed, 0),
+                    -(float)Math.PI * 0.5F, skullApproachBlend)
                     + waveMask * (smoothNoise(progress * spatialScale * 0.9F,
                     ageInTicks / (timeScale * 0.78F), seed ^ 0x13579BDF) * 0.15F
                     + (float)Math.sin(time * 0.25F - progress * 5.2F) * 0.035F
