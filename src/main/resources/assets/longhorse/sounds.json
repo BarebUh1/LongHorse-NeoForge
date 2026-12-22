@@ -8,5 +8,32 @@
         "pitch": 0.92
       }
     ]
+  },
+  "horror_whisper": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.warden.nearby_close",
+        "volume": 0.52,
+        "pitch": 0.72
+      }
+    ]
+  },
+  "horror_footstep": {
+    "sounds": [
+      {
+        "name": "minecraft:block.deepslate.step",
+        "volume": 0.62,
+        "pitch": 0.72
+      }
+    ]
+  },
+  "horror_reappear": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.enderman.teleport",
+        "volume": 0.34,
+        "pitch": 0.68
+      }
+    ]
   }
 }
