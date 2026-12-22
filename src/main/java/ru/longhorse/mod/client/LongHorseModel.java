@@ -33,6 +33,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private static final int SEGMENTS = 840;
     private static final float SEGMENT_SPACING = 12.5F;
     private static final int CAPTURE_WRAP_LINKS = 36;
+    private static final int CAPTURE_LEAD_LINKS = 128;
     private static final int MANE_SPACING = 5;
     private static final int MANE_STATIONS = (SEGMENTS + MANE_SPACING - 2) / MANE_SPACING + 1;
     private static final int MANE_SIDES = 1;
@@ -63,6 +64,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private final ModelPart neckRoot;
     private final ModelPart captureWrapRoot;
     private final ModelPart[] captureWrapLinks = new ModelPart[CAPTURE_WRAP_LINKS];
+    private final ModelPart captureLeadRoot;
+    private final ModelPart[] captureLeadLinks = new ModelPart[CAPTURE_LEAD_LINKS];
     private final ModelPart skullManeRoot;
     private final ModelPart[] skullManeLocks = new ModelPart[4];
     private final ModelPart[] neck = new ModelPart[SEGMENTS];
@@ -117,6 +120,11 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         captureWrapRoot.visible = false;
         for (int i = 0; i < CAPTURE_WRAP_LINKS; i++) {
             captureWrapLinks[i] = captureWrapRoot.getChild(String.format("wrap_%02d", i));
+        }
+        captureLeadRoot = root.getChild("capture_lead");
+        captureLeadRoot.visible = false;
+        for (int i = 0; i < CAPTURE_LEAD_LINKS; i++) {
+            captureLeadLinks[i] = captureLeadRoot.getChild(String.format("lead_%03d", i));
         }
         neck[0] = neckRoot.getChild("neck_000");
         for (int i = 1; i < neck.length; i++) {
@@ -663,6 +671,19 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                             .texOffs(100, 36)
                             .addBox(-2.75F, -2.15F, -2.82F, 5.50F, 0.42F, 5.64F,
                                     new CubeDeformation(0.08F)),
+                    PartPose.ZERO);
+        }
+
+        // A temporary articulated extension bridges the skull-side neck anchor
+        // to the victim while a capture is active. Each link follows a smooth
+        // curved path, so the coil visibly belongs to Long Horse's neck.
+        PartDefinition captureLead = root.addOrReplaceChild("capture_lead",
+                CubeListBuilder.create(), PartPose.ZERO);
+        for (int i = 0; i < CAPTURE_LEAD_LINKS; i++) {
+            captureLead.addOrReplaceChild(String.format("lead_%03d", i),
+                    CubeListBuilder.create().texOffs(32, 0)
+                            .addBox(-4.40F, -1.75F, -2.15F, 8.80F, 3.50F, 4.30F,
+                                    new CubeDeformation(0.10F)),
                     PartPose.ZERO);
         }
 
@@ -1515,10 +1536,12 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 || !victim.isAlive()
                 || !((attackType >= 10 && attackType <= 13) || attackType == 18)) {
             captureWrapRoot.visible = false;
+            captureLeadRoot.visible = false;
             return;
         }
 
         captureWrapRoot.visible = true;
+        captureLeadRoot.visible = true;
         double dx = victim.getX() - entity.getX();
         double dz = victim.getZ() - entity.getZ();
         double dy = victim.getY() + victim.getBbHeight() * 0.5D - entity.getY();
@@ -1528,9 +1551,45 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         double renderYaw = Math.toRadians(180.0D - entity.getYRot());
         double cos = Math.cos(renderYaw);
         double sin = Math.sin(renderYaw);
-        captureWrapRoot.setPos((float)((cos * dx - sin * dz) * 16.0D),
-                (float)(-dy * 16.0D),
-                (float)((sin * dx + cos * dz) * 16.0D));
+        float targetLocalX = (float)((cos * dx - sin * dz) * 16.0D);
+        float targetLocalY = (float)(-dy * 16.0D);
+        float targetLocalZ = (float)((sin * dx + cos * dz) * 16.0D);
+        captureWrapRoot.setPos(targetLocalX, targetLocalY, targetLocalZ);
+
+        // Shape a gently bowed vertebral bridge from the skull-side anchor to
+        // the moving victim. The links stretch just enough to stay continuous
+        // during the 100-block lift of the long-range finisher.
+        final float startX = 0.0F;
+        final float startY = -3.0F;
+        final float startZ = 7.0F;
+        float leadDx = targetLocalX - startX;
+        float leadDy = targetLocalY - startY;
+        float leadDz = targetLocalZ - startZ;
+        float leadLength = (float)Math.sqrt(leadDx * leadDx + leadDy * leadDy + leadDz * leadDz);
+        float horizontalLength = (float)Math.sqrt(leadDx * leadDx + leadDz * leadDz);
+        float sideX = horizontalLength > 0.001F ? -leadDz / horizontalLength : 1.0F;
+        float sideZ = horizontalLength > 0.001F ? leadDx / horizontalLength : 0.0F;
+        float bend = Math.min(7.0F, leadLength * 0.035F);
+        float leadSpacing = leadLength / CAPTURE_LEAD_LINKS;
+        for (int i = 0; i < CAPTURE_LEAD_LINKS; i++) {
+            float t = (i + 0.5F) / CAPTURE_LEAD_LINKS;
+            float curve = (float)Math.sin(t * Math.PI);
+            float curveSlope = (float)Math.cos(t * Math.PI) * (float)Math.PI;
+            ModelPart link = captureLeadLinks[i];
+            link.setPos(startX + leadDx * t + sideX * curve * bend,
+                    startY + leadDy * t - curve * bend * 0.45F,
+                    startZ + leadDz * t + sideZ * curve * bend);
+            float tangentX = leadDx + sideX * curveSlope * bend;
+            float tangentY = leadDy - curveSlope * bend * 0.45F;
+            float tangentZ = leadDz + sideZ * curveSlope * bend;
+            float tangentHorizontal = (float)Math.sqrt(tangentX * tangentX + tangentZ * tangentZ);
+            link.yRot = (float)Math.atan2(-tangentZ, tangentX);
+            link.zRot = (float)Math.atan2(tangentY, tangentHorizontal);
+            link.xRot = 0.0F;
+            link.xScale = clamp(leadSpacing / 8.8F, 0.22F, 2.15F);
+            link.yScale = 0.90F + buildForLead(attackType, attack) * 0.10F;
+            link.zScale = 0.90F + buildForLead(attackType, attack) * 0.10F;
+        }
 
         float cinchStart = attackType == 18 ? 0.22F : 0.20F;
         float cinch = smoothstep((attack - cinchStart) / 0.46F);
@@ -1560,6 +1619,10 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             link.yScale = reveal;
             link.zScale = reveal;
         }
+    }
+
+    private static float buildForLead(int attackType, float attack) {
+        return smoothstep(attack / (attackType == 18 ? 0.20F : 0.18F));
     }
 
     /**
