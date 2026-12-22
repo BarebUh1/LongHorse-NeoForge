@@ -639,6 +639,9 @@ public class LongHorseEntity extends PathfinderMob {
             entityData.set(GRABBED_TARGET_ID, grabsTarget ? target.getId() : -1);
             if (grabsTarget) {
                 rememberGrabbedTarget(livingTarget);
+                // Hold the anchor still while the last neck segments complete the coil.
+                getNavigation().stop();
+                setDeltaMovement(Vec3.ZERO);
                 if (next == 18) farEndSlamCooldown = isSecondPhase() ? 180 : 360;
             }
             if (next == 19) {
