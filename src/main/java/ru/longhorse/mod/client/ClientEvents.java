@@ -42,7 +42,8 @@ public final class ClientEvents {
                     getParentModel().renderRageGlow(poseStack,
                             buffer.getBuffer(RenderType.eyes(TEXTURE)),
                             net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,
-                            entity.getRageBlend());
+                            Math.max(entity.getRageBlend(), entity.isSecondPhase() ? 1.0F : 0.0F),
+                            entity.isSecondPhase());
                 }
             });
         }
