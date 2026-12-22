@@ -287,8 +287,8 @@ public class LongHorseEntity extends PathfinderMob {
         setTarget(attacker);
         setAggressive(true);
         entityData.set(THREAT_TARGET_ID, attacker.getId());
-        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.68D);
-        getNavigation().moveTo(attacker, 1.8D);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.82D);
+        getNavigation().moveTo(attacker, 2.05D);
 
         // Avoid flooding chat and replaying the roar on every damage tick.
         if (threatMessageCooldown <= 0) {
