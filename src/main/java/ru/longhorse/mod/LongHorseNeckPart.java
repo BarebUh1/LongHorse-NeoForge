@@ -24,7 +24,6 @@ public final class LongHorseNeckPart extends PartEntity<LongHorseEntity> {
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
     }
 
     @Override
