@@ -67,7 +67,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private final ModelPart captureLeadRoot;
     private final ModelPart[] captureLeadLinks = new ModelPart[CAPTURE_LEAD_LINKS];
     private final ModelPart skullManeRoot;
-    private final ModelPart[] skullManeLocks = new ModelPart[4];
+    private final ModelPart[] skullManeLocks = new ModelPart[6];
     private final ModelPart[] neck = new ModelPart[SEGMENTS];
     private final float[][] maneSwing = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
     private final float[][] maneVelocity = new float[MANE_STATIONS * MANE_SIDES][MANE_LOCKS];
@@ -315,14 +315,17 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         // part of the empty sockets, then swing back with spring-like inertia.
         PartDefinition skullMane = head.addOrReplaceChild("skull_mane",
                 CubeListBuilder.create(), PartPose.ZERO);
-        for (int i = 0; i < 4; i++) {
-            float x = -1.55F + i * 1.03F;
-            float length = 6.8F + (i % 2) * 1.6F;
+        float[] forelockOffsets = {-2.02F, -1.28F, -0.48F, 0.34F, 1.18F, 1.92F};
+        for (int i = 0; i < skullManeLocks.length; i++) {
+            float x = forelockOffsets[i];
+            float length = 7.4F + (i % 3) * 1.35F + ((i == 0 || i == 5) ? 1.1F : 0.0F);
+            float sweep = (i - 2.5F) * 0.055F;
             skullMane.addOrReplaceChild("skull_lock_" + i,
                     CubeListBuilder.create().texOffs(84, 36)
-                            .addBox(-0.34F, 0.0F, -0.24F, 0.68F, length, 0.48F,
-                                    new CubeDeformation(0.08F)),
-                    PartPose.offset(x, -4.25F, -5.3F));
+                            .addBox(-0.36F, 0.0F, -0.24F, 0.72F, length, 0.48F,
+                                    new CubeDeformation(0.10F)),
+                    PartPose.offsetAndRotation(x, -4.18F + (i % 2) * 0.22F,
+                            -5.3F, 0.0F, 0.0F, sweep));
         }
 
         // Broad nasal bridge is now almost as wide and tall as the cranial vault,
@@ -362,6 +365,16 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 .addBox(-0.36F, -0.18F, -3.65F, 0.48F, 0.76F, 6.8F,
                         new CubeDeformation(0.12F)),
                 PartPose.offset(4.48F, 1.15F, -2.5F));
+        head.addOrReplaceChild("broken_occipital_spur", CubeListBuilder.create()
+                .texOffs(100, 36)
+                .addBox(-0.36F, -0.62F, -0.20F, 0.72F, 1.24F, 2.35F,
+                        new CubeDeformation(0.12F)),
+                PartPose.offsetAndRotation(-2.62F, -1.42F, 4.35F, -0.30F, 0.18F, -0.62F));
+        head.addOrReplaceChild("temple_bone_chip", CubeListBuilder.create()
+                .texOffs(100, 36)
+                .addBox(-0.18F, -0.42F, -0.18F, 0.36F, 0.84F, 1.25F,
+                        new CubeDeformation(0.08F)),
+                PartPose.offsetAndRotation(-5.03F, -0.58F, -0.85F, 0.48F, 0.0F, -0.34F));
 
         // New cranial anatomy: raised sagittal crest, occipital plate,
         // split nasal rails and angular premaxillae. Eye sockets stay hollow.
@@ -418,12 +431,12 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 float x = sideOffset + irregular * 0.14F;
                 float z = -5.0F - tooth * 0.70F
                         + (float)Math.sin(tooth * 1.73F + row) * 0.20F;
-                boolean fang = tooth == 5 || tooth == 15;
+                boolean fang = tooth == 5 || tooth == 15 || (row == 0 && tooth == 10);
                 boolean broken = tooth == 8 || tooth == 13 || (row == 1 && tooth == 14);
-                float height = fang ? 2.45F + Math.abs(irregular) * 0.35F
+                float height = fang ? 3.05F + Math.abs(irregular) * 0.55F
                         : broken ? 0.72F + Math.abs(irregular) * 0.24F
                         : 1.15F + (irregular + 1.0F) * 0.38F;
-                float width = fang ? 0.82F : 0.46F + (1.0F - Math.abs(irregular)) * 0.19F;
+                float width = fang ? 0.72F : 0.46F + (1.0F - Math.abs(irregular)) * 0.19F;
                 float depth = 0.54F + (float)Math.sin(tooth * 1.31F) * 0.10F;
                 float tilt = irregular * 0.13F + (broken ? 0.09F : 0.0F);
                 upperTeeth.addOrReplaceChild("tooth_" + row + "_" + tooth,
@@ -456,6 +469,23 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                         .texOffs(0, 100).addBox(-0.035F, -0.035F, -0.02F,
                                 0.07F, 0.07F, 2.10F),
                 PartPose.offsetAndRotation(4.40F, 0.72F, -4.10F, -0.14F, 0.0F, -0.38F));
+        // A branching fissure runs from the crown toward the left empty socket.
+        skullDamage.addOrReplaceChild("crown_fissure", CubeListBuilder.create()
+                        .texOffs(0, 100).addBox(-0.045F, -0.045F, -0.02F,
+                                0.09F, 0.09F, 7.4F),
+                PartPose.offsetAndRotation(-1.72F, -4.08F, -4.8F, 0.08F, 0.10F, -0.34F));
+        skullDamage.addOrReplaceChild("crown_fissure_branch_a", CubeListBuilder.create()
+                        .texOffs(0, 100).addBox(-0.04F, -0.04F, -0.02F,
+                                0.08F, 0.08F, 3.1F),
+                PartPose.offsetAndRotation(-1.74F, -4.02F, -1.2F, 0.0F, 0.0F, 0.78F));
+        skullDamage.addOrReplaceChild("crown_fissure_branch_b", CubeListBuilder.create()
+                        .texOffs(0, 100).addBox(-0.04F, -0.04F, -0.02F,
+                                0.08F, 0.08F, 2.6F),
+                PartPose.offsetAndRotation(-1.8F, -4.0F, -3.7F, 0.0F, 0.0F, -0.92F));
+        skullDamage.addOrReplaceChild("temple_fissure", CubeListBuilder.create()
+                        .texOffs(0, 100).addBox(-0.04F, -0.04F, -0.02F,
+                                0.08F, 0.08F, 4.2F),
+                PartPose.offsetAndRotation(-4.42F, -1.45F, -3.65F, 0.20F, 0.0F, 0.48F));
 
         PartDefinition muzzleDamage = head.addOrReplaceChild("muzzle_damage",
                 CubeListBuilder.create(), PartPose.ZERO);
@@ -853,7 +883,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                                int packedOverlay, float intensity, boolean secondPhase) {
         // A cold ivory-blue light remains deep inside the hollow sockets even
         // when calm; rage drives it toward an intense, almost white flare.
-        float socketIntensity = 0.16F + Math.min(1.0F, intensity) * 0.78F;
+        float socketIntensity = 0.055F + Math.min(1.0F, intensity) * 0.90F;
         int socketAlpha = (int)(Math.min(1.0F, socketIntensity) * 255.0F);
         int socketColor = (socketAlpha << 24) | (205 << 16) | (235 << 8) | 255;
         socketGlow.render(poseStack, consumer, 15728880, packedOverlay, socketColor);
@@ -920,6 +950,16 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float deepExhale = exhaleTime < 76.0F
                 ? (float)Math.sin(Math.PI * exhaleTime / 76.0F) : 0.0F;
         float personality = random01(seed, 7, 17);
+        net.minecraft.world.entity.LivingEntity watchedTarget = entity.getTarget();
+        float stalking = watchedTarget != null && watchedTarget.isAlive() ? 1.0F : 0.0F;
+        float closeStare = watchedTarget == null ? 0.0F
+                : 1.0F - smoothstep((entity.distanceTo(watchedTarget) - 3.0F) / 22.0F);
+        float stareCycleLength = 205.0F + random01(seed, 91, 13) * 115.0F;
+        float stareCycleOffset = random01(seed, 92, 17) * stareCycleLength;
+        float stareCycle = (ageInTicks + stareCycleOffset) % stareCycleLength;
+        float stareSnap = smoothstep((stareCycle - 92.0F) / 3.0F)
+                * (1.0F - smoothstep((stareCycle - 103.0F) / 7.0F));
+        float predatoryTilt = stalking * (0.15F + closeStare * 0.095F);
         float spatialScale = 4.0F + random01(seed, 3, 5) * 6.0F;
         float timeScale = 55.0F + random01(seed, 5, 9) * 95.0F;
         float motionSpeed = 0.70F + personality * 0.60F + chase * 1.65F
@@ -937,11 +977,14 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         headAxis.y = 10.0F + (float)Math.sin(time * 0.72F + personality) * 0.65F
                 + breathPulse * 0.20F - deepExhale * 0.42F
                 - flightTransition * 0.75F - rush * 0.30F
+                - stalking * (0.22F + closeStare * 0.28F)
                 + attack * attackHeadOffset(attackType, anticipation, impact, recovery);
         headAxis.x = (float)Math.sin(time * 0.17F + personality * 2.0F) * 0.30F
-                + chase * (float)Math.sin(time * 1.35F + personality) * 0.34F;
+                + chase * (float)Math.sin(time * 1.35F + personality) * 0.34F
+                + stalking * (float)Math.sin(time * 0.10F + personality * 5.0F) * 0.16F;
         headAxis.z = (float)Math.cos(time * 0.14F + personality * 3.0F) * 0.28F
-                - chase * (1.35F + (float)Math.sin(time * 1.75F + personality) * 0.48F);
+                - chase * (1.35F + (float)Math.sin(time * 1.75F + personality) * 0.48F)
+                - stalking * (0.32F + closeStare * 0.52F);
         // Keep the skull's long muzzle aligned horizontally with the flight direction.
         // The previous quarter-turn pointed the muzzle upward and hid most of its face.
         headAxis.xRot = 0.0F;
@@ -969,14 +1012,17 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 0.0F, 0.035F);
         head.xRot = lerp(naturalHeadPitch, flightHeadPitch, smoothstep(flight));
         head.yRot += deepExhale * 0.075F
+                + stalking * (0.055F + closeStare * 0.075F + stareSnap * 0.30F)
                 + attack * attackYaw(attackType, anticipation, impact, recovery);
         float preSlamRoar = attackType == 18
                 ? smoothstep((attack - 0.015F) / 0.08F)
                     * (1.0F - smoothstep((attack - 0.22F) / 0.12F)) : 0.0F;
         head.zRot = (float)Math.sin(time * 0.23F + personality * 3.0F) * 0.045F
+                + predatoryTilt + stareSnap * 0.12F
                 + attack * attackRoll(attackType, anticipation, impact, recovery)
                 + preSlamRoar * (float)Math.sin(ageInTicks * 0.9F) * 0.10F;
-        head.xRot += attack * attackPitch(attackType, anticipation, impact, recovery)
+        head.xRot += stalking * (0.045F + closeStare * 0.075F + stareSnap * 0.10F)
+                + attack * attackPitch(attackType, anticipation, impact, recovery)
                 - preSlamRoar * 0.24F;
         head.yRot += preSlamRoar * (float)Math.sin(ageInTicks * 0.62F) * 0.12F
                 + phaseBlend * (float)Math.sin(ageInTicks * 0.31F) * 0.055F;
@@ -1062,7 +1108,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         float strongGustRainBoost = entity.level().isRaining() ? 1.18F : 1.0F;
         float skullGustNoise = smoothNoise(ageInTicks * 0.0017F, 21.3F,
                 seed ^ 0x510E527F);
-        float skullGust = 0.0F;
+        float skullGust = (float)Math.pow(Math.max(0.0F, skullGustNoise - 0.24F), 3.0D)
+                * 3.8F * (1.0F + chase * 0.45F);
         float skullGustDirection = smoothNoise(ageInTicks * 0.0011F, 29.1F,
                 seed ^ 0x1F83D9AB);
 
