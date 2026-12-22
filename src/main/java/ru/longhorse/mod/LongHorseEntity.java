@@ -75,10 +75,15 @@ public class LongHorseEntity extends PathfinderMob {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return PathfinderMob.createMobAttributes().add(Attributes.MAX_HEALTH, 70.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.38D).add(Attributes.FOLLOW_RANGE, 40.0D)
-                .add(Attributes.ATTACK_DAMAGE, 8.0D).add(Attributes.ATTACK_KNOCKBACK, 1.5D)
-                .add(Attributes.KNOCKBACK_RESISTANCE, 0.9D);
+        return PathfinderMob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 160.0D)
+                .add(Attributes.MOVEMENT_SPEED, 0.52D)
+                .add(Attributes.FOLLOW_RANGE, 64.0D)
+                .add(Attributes.ATTACK_DAMAGE, 16.0D)
+                .add(Attributes.ATTACK_KNOCKBACK, 3.0D)
+                .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D)
+                .add(Attributes.ARMOR, 12.0D)
+                .add(Attributes.ARMOR_TOUGHNESS, 6.0D);
     }
 
     @Override
