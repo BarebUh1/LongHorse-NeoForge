@@ -726,11 +726,18 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 yield -extension * 1.28F * (1.0F - progress * 0.04F);
             }
             case 18 -> {
-                // The distant end closes into a tightening loop around the victim.
-                float distal = smoothstep((progress - 0.60F) / 0.14F)
-                        * (1.0F - smoothstep((progress - 0.995F) / 0.012F));
-                yield distal * (prep * 0.62F + hit * 1.42F - recover * 0.88F)
-                        + traveling * distal * (prep * 0.20F + hit * 0.48F);
+                // Several stacked coils travel along the distal neck. The tip
+                // recoils first, lashes forward, then cinches tightly around the victim.
+                float distal = smoothstep((progress - 0.54F) / 0.12F)
+                        * (1.0F - smoothstep((progress - 0.997F) / 0.010F));
+                float coilPhase = progress * 58.0F - hit * 11.5F;
+                float stackedCoils = (float)Math.sin(coilPhase) * 0.78F
+                        + (float)Math.sin(coilPhase * 0.5F + 0.8F) * 0.34F;
+                float recoil = (1.0F - smoothstep((hit - 0.10F) / 0.16F))
+                        * (float)Math.sin(progress * 9.0F) * prep * 0.38F;
+                float cinch = smoothstep((hit - 0.16F) / 0.24F);
+                yield distal * (recoil + cinch * (stackedCoils
+                        + prep * 0.22F - recover * 0.92F));
             }
             case 15 -> {
                 float lift = smoothstep((hit - 0.04F) / 0.55F);
