@@ -93,7 +93,7 @@ public final class LongHorseThreatOverlay {
 
     private static void stopChaseSound() {
         if (chaseSound != null) {
-            chaseSound.stop();
+            chaseSound.requestStop();
             chaseSound = null;
         }
     }
