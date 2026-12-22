@@ -160,7 +160,7 @@ public class LongHorseEntity extends PathfinderMob {
             setYRot(yaw);
             yRotO = yaw;
             entityData.set(ATTACK_TYPE, 14);
-            entityData.set(ATTACK_TICKS, 28);
+            entityData.set(ATTACK_TICKS, ATTACK_ANIMATION_LENGTH);
             lungeCooldown = 100;
             playSound(SoundEvents.WARDEN_SONIC_BOOM, 1.8F, 0.72F);
         }
