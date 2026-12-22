@@ -32,6 +32,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
     private static final int SEGMENTS = 840;
     private static final float SEGMENT_SPACING = 12.5F;
+    private static final int CAPTURE_WRAP_LINKS = 36;
     private static final int MANE_SPACING = 5;
     private static final int MANE_STATIONS = (SEGMENTS + MANE_SPACING - 2) / MANE_SPACING + 1;
     private static final int MANE_SIDES = 1;
@@ -60,6 +61,8 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private final ModelPart leftNostril;
     private final ModelPart rightNostril;
     private final ModelPart neckRoot;
+    private final ModelPart captureWrapRoot;
+    private final ModelPart[] captureWrapLinks = new ModelPart[CAPTURE_WRAP_LINKS];
     private final ModelPart skullManeRoot;
     private final ModelPart[] skullManeLocks = new ModelPart[4];
     private final ModelPart[] neck = new ModelPart[SEGMENTS];
@@ -110,6 +113,11 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             skullManeLocks[i] = skullManeRoot.getChild("skull_lock_" + i);
         }
         neckRoot = root.getChild("neck_root");
+        captureWrapRoot = root.getChild("capture_wrap");
+        captureWrapRoot.visible = false;
+        for (int i = 0; i < CAPTURE_WRAP_LINKS; i++) {
+            captureWrapLinks[i] = captureWrapRoot.getChild(String.format("wrap_%02d", i));
+        }
         neck[0] = neckRoot.getChild("neck_000");
         for (int i = 1; i < neck.length; i++) {
             neck[i] = neck[i - 1].getChild(String.format("neck_%03d", i));
@@ -194,13 +202,26 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
      * choose random bend locations or directions along the neck.
      */
     private static float randomNeckAngle(float progress, int seed, int axis) {
-        float envelope = (float)Math.sin(Math.PI * progress);
-        float broadWave = (float)Math.sin(progress * Math.PI * 2.0F - 0.35F);
-        return switch (axis) {
-            case 0 -> broadWave * envelope * 0.018F;
-            case 1 -> (float)Math.sin(progress * Math.PI * 1.5F) * envelope * 0.012F;
-            default -> broadWave * envelope * 0.026F;
+        // Distinct, UUID-seeded broad bends return along the entire neck.
+        // Value noise is spatially coherent, so the silhouette is irregular
+        // without producing frame-to-frame jitter or sharp vertebra kinks.
+        float envelope = smoothstep(progress / 0.035F)
+                * (1.0F - smoothstep((progress - 0.955F) / 0.045F));
+        float offset = axis * 7.31F;
+        float broad = smoothNoise(progress * 4.2F + offset, 3.7F + axis * 5.1F,
+                seed ^ (0x4F1BBCDC + axis * 0x13579B));
+        float medium = smoothNoise(progress * 10.8F + offset * 0.63F,
+                12.9F + axis * 3.3F, seed ^ (0x6A09E667 + axis * 0x2468AD));
+        float wavePhase = random01(seed ^ 0x51A7D39B, axis, 17) * (float)(Math.PI * 2.0D);
+        float waveFrequency = 1.35F + random01(seed ^ 0x2F6E2B1D, axis, 29) * 2.10F;
+        float wave = (float)Math.sin(progress * (float)Math.PI * waveFrequency + wavePhase);
+        float amplitude = switch (axis) {
+            case 0 -> 0.205F;
+            case 1 -> 0.145F;
+            default -> 0.245F;
         };
+        return envelope * (broad * amplitude + medium * amplitude * 0.34F
+                + wave * amplitude * 0.20F);
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -561,16 +582,24 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                         float centerDistance = Math.abs(row - (rowCount - 1) * 0.5F);
                         // The top coat spans the broad face; a shorter, offset
                         // undercoat fills the gaps and gives the mane real depth.
+                        float strandNoise = random01(0x3D91A7C5, station, lock);
+                        float spacingNoise = random01(0x6E624EB7, station, lock + 31);
                         float spread = undercoat
                                 ? (row - (rowCount - 1) * 0.5F) * 1.62F
                                 : (row - (rowCount - 1) * 0.5F) * 1.08F;
+                        // Every lock receives its own stable offset. The gaps
+                        // vary from strand to strand instead of forming rigid rows.
+                        spread += (strandNoise - 0.5F) * (undercoat ? 1.05F : 0.82F);
                         float length = undercoat
                                 ? 36.0F + row * 1.8F + ((station + row) % 3) * 1.2F
+                                    + (spacingNoise - 0.5F) * 8.0F
                                 : 58.0F + centerDistance * 1.6F
-                                + ((station + row) % 3) * 1.5F;
-                        float thickness = undercoat
+                                    + ((station + row) % 3) * 1.5F
+                                    + (strandNoise - 0.5F) * 9.0F;
+                        float thickness = (undercoat
                                 ? 0.72F - centerDistance * 0.10F
-                                : 1.08F - centerDistance * 0.09F;
+                                : 1.08F - centerDistance * 0.09F)
+                                * (0.86F + spacingNoise * 0.28F);
                         float split = undercoat ? 20.0F : 31.0F;
                         float baseLength = split + 3.0F;
 
@@ -594,10 +623,14 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                                         0.38F, fringeLength2, 0.34F,
                                         new CubeDeformation(0.025F));
 
+                        float verticalJitter = (random01(0x1A2B3C4D, station, lock) - 0.5F)
+                                * (undercoat ? 2.8F : 2.1F);
+                        float depthJitter = (random01(0x7F4A7C15, station, lock + 73) - 0.5F) * 0.72F;
                         PartDefinition lockRoot = maneRoot.addOrReplaceChild("lock_" + lock,
                                 strandShape,
-                                PartPose.offset(spread, 0.0F,
-                                        sideSign * (row * 0.12F) - (undercoat ? 0.48F : 0.0F)));
+                                PartPose.offset(spread, verticalJitter,
+                                        sideSign * (row * 0.12F) - (undercoat ? 0.48F : 0.0F)
+                                                + depthJitter));
                         lockRoot.addOrReplaceChild("tip",
                                 CubeListBuilder.create().texOffs(108, 54)
                                         .addBox(-thickness * 0.40F, 0.0F, -0.18F,
@@ -614,6 +647,23 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             }
 
             parent = segment;
+        }
+
+        // A separate, client-side vertebral coil follows the captured entity.
+        // It makes the wrap readable even when the distant end of the enormous
+        // neck is outside the camera view or hidden behind terrain.
+        PartDefinition captureWrap = root.addOrReplaceChild("capture_wrap",
+                CubeListBuilder.create(), PartPose.ZERO);
+        for (int i = 0; i < CAPTURE_WRAP_LINKS; i++) {
+            captureWrap.addOrReplaceChild(String.format("wrap_%02d", i),
+                    CubeListBuilder.create()
+                            .texOffs(32, 0)
+                            .addBox(-4.15F, -1.85F, -2.55F, 8.30F, 3.70F, 5.10F,
+                                    new CubeDeformation(0.14F))
+                            .texOffs(100, 36)
+                            .addBox(-2.75F, -2.15F, -2.82F, 5.50F, 0.42F, 5.64F,
+                                    new CubeDeformation(0.08F)),
+                    PartPose.ZERO);
         }
 
         return LayerDefinition.create(mesh, 128, 128);
@@ -1142,10 +1192,10 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
 
             // Smooth value-noise layers at different scales create slow,
             // medium and fine undulation. The movement term responds to walking.
-            float controlledWave = (float)Math.sin(time * 0.34F - progress * 3.2F);
-            float secondaryWave = (float)Math.sin(time * 0.19F - progress * 5.4F);
+            float controlledWave = (float)Math.sin(time * 0.30F - progress * 3.0F);
+            float secondaryWave = (float)Math.sin(time * 0.17F - progress * 5.1F);
             float walkWave = movement
-                    * (float)Math.sin(limbSwing * 0.55F - progress * 8.0F) * 0.035F;
+                    * (float)Math.sin(limbSwing * 0.50F - progress * 7.6F) * 0.060F;
             float flightWave = flight * (0.055F + 0.035F
                     * (float)Math.sin(time * 1.2F - progress * 3.8F))
                     + flightTransition * (float)Math.sin(time * 1.4F - progress * 5.0F) * 0.045F
@@ -1159,16 +1209,16 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                     + breathPulse * breathingMask * 0.010F
                     + deepExhale * breathingMask * 0.020F;
             float targetZ = randomNeckAngle(progress, seed, 2)
-                    + waveMask * (controlledWave * 0.018F + secondaryWave * 0.008F
-                    + breathing + walkWave * 0.25F + flightWave * 0.24F
+                    + waveMask * (controlledWave * 0.032F + secondaryWave * 0.016F
+                    + breathing + walkWave * 0.34F + flightWave * 0.28F
                     + attackWave + chaseWave);
             float targetX = randomNeckAngle(progress, seed, 0)
-                    + waveMask * (secondaryWave * 0.010F + walkWave * 0.16F
+                    + waveMask * (secondaryWave * 0.018F + walkWave * 0.22F
                     - flight * 0.040F - rush * 0.045F
-                    + flightTransition * controlledWave * 0.018F);
+                    + flightTransition * controlledWave * 0.024F);
             float targetY = randomNeckAngle(progress, seed, 1)
-                    + waveMask * (controlledWave * 0.010F
-                    + chase * secondaryWave * 0.010F);
+                    + waveMask * (controlledWave * 0.016F
+                    + chase * secondaryWave * 0.014F);
 
 
             // In flight the chain streamlines into a long, mostly extended arc.
@@ -1377,13 +1427,13 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             // progressively later down the chain. Angular speed is capped to
             // prevent sharp snaps when the head or an attack changes direction.
             float distanceFromSkull = smoothstep(progress / 0.78F);
-            float stiffness = lerp(0.22F, 0.075F, distanceFromSkull);
-            float velocityRetention = lerp(0.70F, 0.88F, distanceFromSkull);
-            float maxAngularSpeed = lerp(0.18F, 0.050F, distanceFromSkull)
-                    + phaseBlend * lerp(0.035F, 0.018F, distanceFromSkull);
+            float stiffness = lerp(0.16F, 0.065F, distanceFromSkull);
+            float velocityRetention = lerp(0.78F, 0.91F, distanceFromSkull);
+            float maxAngularSpeed = lerp(0.105F, 0.038F, distanceFromSkull)
+                    + phaseBlend * lerp(0.025F, 0.014F, distanceFromSkull);
             float attackDrive = smoothstep((attack - 0.08F) / 0.28F);
-            stiffness = lerp(stiffness, 0.26F, attackDrive * 0.48F);
-            maxAngularSpeed = lerp(maxAngularSpeed, 0.22F, attackDrive * 0.48F);
+            stiffness = lerp(stiffness, 0.21F, attackDrive * 0.42F);
+            maxAngularSpeed = lerp(maxAngularSpeed, 0.17F, attackDrive * 0.42F);
 
             if (!neckInertia.initialized) {
                 neckInertia.x[i] = targetX;
@@ -1446,9 +1496,70 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
             }
         }
         applyNeckObstacleAvoidance(entity, neckInertia);
+        updateCaptureWrap(entity, ageInTicks, attack, attackType);
         alignManeWithGravity();
         alignSkullForelockWithGravity();
         neckInertia.initialized = true;
+    }
+
+    /**
+     * Renders a visible vertebral helix directly around the synchronized victim.
+     * The distant procedural neck may extend hundreds of blocks; this local coil
+     * guarantees that the grab itself is visible from the attacker's vicinity.
+     */
+    private void updateCaptureWrap(LongHorseEntity entity, float ageInTicks,
+                                   float attack, int attackType) {
+        int targetId = entity.getGrabbedTargetId();
+        if (targetId < 0 || !((entity.level().getEntity(targetId))
+                instanceof net.minecraft.world.entity.LivingEntity victim)
+                || !victim.isAlive()
+                || !((attackType >= 10 && attackType <= 13) || attackType == 18)) {
+            captureWrapRoot.visible = false;
+            return;
+        }
+
+        captureWrapRoot.visible = true;
+        double dx = victim.getX() - entity.getX();
+        double dz = victim.getZ() - entity.getZ();
+        double dy = victim.getY() + victim.getBbHeight() * 0.5D - entity.getY();
+
+        // MobRenderer rotates the model by 180 degrees minus the body yaw.
+        // Convert the target's world position back into that model-local frame.
+        double renderYaw = Math.toRadians(180.0D - entity.getYRot());
+        double cos = Math.cos(renderYaw);
+        double sin = Math.sin(renderYaw);
+        captureWrapRoot.setPos((float)((cos * dx - sin * dz) * 16.0D),
+                (float)(-dy * 16.0D),
+                (float)((sin * dx + cos * dz) * 16.0D));
+
+        float cinchStart = attackType == 18 ? 0.22F : 0.20F;
+        float cinch = smoothstep((attack - cinchStart) / 0.46F);
+        float build = smoothstep(attack / (attackType == 18 ? 0.20F : 0.18F));
+        float width = clamp(victim.getBbWidth(), 0.35F, 2.8F);
+        float height = clamp(victim.getBbHeight(), 0.65F, 4.5F);
+        float radius = (width * 0.5F + 0.42F) * 16.0F
+                * (1.12F - cinch * 0.16F);
+        float verticalSpan = height * 16.0F * 0.84F;
+        float phase = ageInTicks * 0.065F + attack * 1.8F;
+
+        for (int i = 0; i < CAPTURE_WRAP_LINKS; i++) {
+            float along = i / (float)(CAPTURE_WRAP_LINKS - 1);
+            float angle = phase + along * (float)(Math.PI * 2.0D * 2.35D);
+            float localRadius = radius * (0.94F + 0.06F
+                    * (float)Math.sin(angle * 2.0F + ageInTicks * 0.025F));
+            ModelPart link = captureWrapLinks[i];
+            link.x = (float)Math.cos(angle) * localRadius;
+            link.y = (0.5F - along) * verticalSpan
+                    + (float)Math.sin(angle * 0.5F + phase) * 0.75F;
+            link.z = (float)Math.sin(angle) * localRadius;
+            link.xRot = (float)Math.sin(angle * 0.5F + phase) * 0.06F;
+            link.yRot = angle + (float)Math.PI * 0.5F;
+            link.zRot = (float)Math.cos(angle * 0.5F + phase) * 0.045F;
+            float reveal = 0.72F + build * 0.28F;
+            link.xScale = reveal;
+            link.yScale = reveal;
+            link.zScale = reveal;
+        }
     }
 
     /**
