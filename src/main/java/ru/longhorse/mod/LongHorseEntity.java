@@ -389,7 +389,7 @@ public class LongHorseEntity extends PathfinderMob {
         BlockPos soundPos = BlockPos.containing(x, y, z);
         level().playSound(null, soundPos, SoundEvents.GENERIC_EXPLODE.value(),
                 SoundSource.HOSTILE, 1.65F, 0.58F);
-        level().playSound(null, soundPos, SoundEvents.ANVIL_LAND.value(),
+        level().playSound(null, soundPos, SoundEvents.ANVIL_LAND,
                 SoundSource.HOSTILE, 1.25F, 0.62F);
     }
 
