@@ -44,6 +44,10 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     private final ModelPart headAxis;
     private final ModelPart head;
     private final ModelPart rageGlow;
+    private final ModelPart socketGlow;
+    private final ModelPart nasalTip;
+    private final ModelPart leftNostril;
+    private final ModelPart rightNostril;
     private final ModelPart neckRoot;
     private final ModelPart skullManeRoot;
     private final ModelPart[] skullManeLocks = new ModelPart[4];
@@ -61,6 +65,10 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         headAxis = root.getChild("head_axis");
         head = headAxis.getChild("head");
         rageGlow = head.getChild("rage_glow");
+        socketGlow = head.getChild("socket_glow");
+        nasalTip = head.getChild("nasal_tip");
+        leftNostril = head.getChild("left_nostril");
+        rightNostril = head.getChild("right_nostril");
         skullManeRoot = head.getChild("skull_mane");
         for (int i = 0; i < skullManeLocks.length; i++) {
             skullManeLocks[i] = skullManeRoot.getChild("skull_lock_" + i);
@@ -441,11 +449,15 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                         .texOffs(20, 48).addBox(-0.045F, -0.045F, -0.02F,
                                 0.09F, 0.09F, 3.00F),
                 PartPose.offsetAndRotation(1.02F, -0.42F, -39.5F, -0.10F, 0.0F, 0.30F));
-        rageGlow.addOrReplaceChild("socket_glow_left", CubeListBuilder.create()
+        // The socket light is a separate, always-available emissive layer:
+        // a faint cold glow at rest, intensifying sharply during rage.
+        PartDefinition socketGlow = head.addOrReplaceChild("socket_glow",
+                CubeListBuilder.create(), PartPose.ZERO);
+        socketGlow.addOrReplaceChild("socket_glow_left", CubeListBuilder.create()
                         .texOffs(20, 48).addBox(-0.035F, -1.05F, -1.10F,
                                 0.07F, 2.10F, 2.20F),
                 PartPose.offset(-4.76F, -1.0F, -2.55F));
-        rageGlow.addOrReplaceChild("socket_glow_right", CubeListBuilder.create()
+        socketGlow.addOrReplaceChild("socket_glow_right", CubeListBuilder.create()
                         .texOffs(20, 48).addBox(-0.035F, -1.05F, -1.10F,
                                 0.07F, 2.10F, 2.20F),
                 PartPose.offset(4.76F, -1.0F, -2.55F));
@@ -723,6 +735,12 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
     public void renderRageGlow(com.mojang.blaze3d.vertex.PoseStack poseStack,
                                com.mojang.blaze3d.vertex.VertexConsumer consumer,
                                int packedOverlay, float intensity) {
+        // A cold ivory-blue light remains deep inside the hollow sockets even
+        // when calm; rage drives it toward an intense, almost white flare.
+        float socketIntensity = 0.16F + Math.min(1.0F, intensity) * 0.78F;
+        int socketAlpha = (int)(Math.min(1.0F, socketIntensity) * 255.0F);
+        int socketColor = (socketAlpha << 24) | (205 << 16) | (235 << 8) | 255;
+        socketGlow.render(poseStack, consumer, 15728880, packedOverlay, socketColor);
         if (intensity <= 0.025F) return;
         int alpha = (int)(Math.min(1.0F, intensity) * 255.0F);
         int glowColor = (alpha << 24) | (255 << 16) | (9 << 8) | 2;
@@ -739,6 +757,7 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
                 entity.getDeltaMovement().horizontalDistance() * 2.0D);
         float chase = entity.getRageBlend();
         rageGlow.visible = chase > 0.025F;
+        socketGlow.visible = true;
         float repairBlend = entity.isBoneRepairing() ? 1.0F : 0.0F;
         float flight = entity.getFlightBlend();
         float rush = entity.getFlightRush();
@@ -795,7 +814,12 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         head.yRot = netHeadYaw * ((float)Math.PI / 180.0F) * 0.82F
                 + (float)Math.sin(time * 0.37F + personality * 5.0F) * 0.11F
                 + smoothNoise(time * 0.10F, 2.0F, seed) * 0.08F
-                + chase * (float)Math.sin(time * 1.85F + personality * 2.0F) * 0.17F;
+                + chase * (float)Math.sin(time * 1.85F + personality * 2.0F) * 0.17F
+                // Slow, searching sweeps are interrupted by quick predatory
+                // snaps; the skull turns independently from the neck chain.
+                + (float)Math.sin(time * 0.62F + personality * 8.0F) * (0.13F + chase * 0.16F)
+                + smoothNoise(time * (0.22F + chase * 0.18F), 7.0F, seed + 41)
+                        * (0.045F + chase * 0.13F);
         // The parent pivot already aligns the skull with the neck. These
         // child rotations remain local, so the skull can still turn freely.
         head.xRot = headPitch * ((float)Math.PI / 180.0F) * 0.62F
@@ -807,6 +831,18 @@ public class LongHorseModel extends HierarchicalModel<LongHorseEntity> {
         head.zRot = (float)Math.sin(time * 0.23F + personality * 3.0F) * 0.045F
                 + attack * attackRoll(attackType, anticipation, impact, recovery);
         head.xRot += attack * attackPitch(attackType, anticipation, impact, recovery);
+        // The long nasal tip and nostrils have their own tiny bone-joint motion:
+        // a breathing flex while calm, stronger tremor and recoil while enraged.
+        float muzzleBreath = (float)Math.sin(time * 0.78F + personality * 11.0F);
+        float muzzleTwitch = smoothNoise(time * (0.48F + chase * 0.42F), 3.0F, seed + 73);
+        nasalTip.xRot = muzzleBreath * (0.012F + chase * 0.018F)
+                + muzzleTwitch * chase * 0.025F
+                + attack * attackPitch(attackType, anticipation, impact, recovery) * 0.12F;
+        nasalTip.yRot = muzzleTwitch * (0.012F + chase * 0.022F);
+        leftNostril.xRot = muzzleBreath * 0.035F + chase * muzzleTwitch * 0.045F;
+        rightNostril.xRot = -muzzleBreath * 0.031F - chase * muzzleTwitch * 0.041F;
+        leftNostril.yRot = muzzleTwitch * 0.025F;
+        rightNostril.yRot = -muzzleTwitch * 0.025F;
         // The jaw and muzzle subtly open on each forceful exhale.
 
         // The last neck segment meets the back of the skull. The skull's
